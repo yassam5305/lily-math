@@ -1876,7 +1876,7 @@ function genPrimes(level, focus){
 }
 
 // ---- Multi-digit multiplication (5.NBT.5) ----
-const BUILD="v10.27.0 · November 20, 2026";
+const BUILD="v10.28.0 · November 24, 2026";
 // The written work so far: factors, regrouped digits above the top factor, partial-product rows (a row may be only partly written), and the total.
 // Digits are written one per two-character column (like the SWUN page), so a regrouped digit can sit above its column as "+7".
 function stackMul(a,b,parts,total,carries){
@@ -5403,6 +5403,7 @@ function parseDecimalFormHomework(text){
 function parseHomework(text, depth){
   const decimalForm=parseDecimalFormHomework(text); if(decimalForm) return decimalForm;
   const tailor=parseTailorHomework(text); if(tailor)return tailor;
+  const portions=parseSharedWholeHomework(text); if(portions)return portions;
   const story=parseWordHomework(text); if(story) return story;
   const fraction=parseFractionHomework(text); if(fraction) return fraction;
   let t=String(text||"").trim().toLowerCase().replace(/\s+/g," ").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>"^"+[...m].map(ch=>"⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(ch)).join("")).replace(/=\s*[\d,.\s?_]*$/,"").trim(); // "= ?", "= ____", or an answer she already wrote after the equals sign are all dropped
@@ -8165,17 +8166,17 @@ function hwEntry(prefill, err){
       <textarea class="ans text hw-intake" id="hwq" rows="3" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Type the words and numbers from your page">${esc(prefill||"")}</textarea>
       <div class="inline-err" id="hwerr" role="status" aria-live="polite">${esc(err||"")}</div>
       <div class="actions"><button class="btn primary" id="hwgo">Get step-by-step help</button></div>
-      <section id="hw-story-setup" hidden><label for="hw-story-math">Keep your story above. What fraction math would you use?</label>
-      <input class="ans text" id="hw-story-math" placeholder="For example, 2/3 + 1/4"><label for="hw-story-tool">Show my work with</label>
+      <form id="hw-story-setup" hidden><div id="hw-story-parts" class="actions"></div><label for="hw-story-math">What fraction math would you use for this step?</label>
+      <input class="ans text" id="hw-story-math" placeholder="For example, 2/3 + 1/4"><label for="hw-story-tool">For + or −, show my work with</label>
       <select id="hw-story-tool"><option value="area">An area model</option><option value="line">A number line</option><option value="algorithm">Equivalent fractions</option></select>
-      <button class="btn" id="hw-story-go">Check my fraction math</button><p>Walter can check the math you choose. Read the question again to check that your math fits the story.</p><p id="hw-story-msg" role="status"></p></section>
+      <button class="btn" id="hw-story-go">Check my fraction math</button><p>Walter will check this calculation. Use the story to decide whether it answers the question or is one step along the way.</p><p id="hw-story-msg" role="status"></p></form>
       <details class="home-more"><summary>Problem options</summary>
       <label class="hwmethod" for="hwform">Problem type <select id="hwform"><option value="auto">Read the full question</option><option value="words">Decimal → word form</option><option value="standard">Number words → standard form</option><option value="expanded">Decimal → expanded form</option></select></label>
       <p class="muted" style="font-size:14px">If a form question uses different wording, choose its type above and enter just its number or number words.</p>
       <label class="hwmethod" for="hwfractionmethod">For fraction addition or subtraction, use <select id="hwfractionmethod"><option value="algorithm">Equivalent fractions</option><option value="area">Equal-part area model</option><option value="line">Number line</option></select></label>
       </details>
       <details class="lpwalter"><summary class="btn quiet">Ask Walter</summary>${walterNote('work','Copy the expression from your page, including decimal points and operation signs. If your teacher asks for an area model, add “area model” after it. For a supported story, copy the full question, including the sentence that asks what to find. For another story shape, type the expression you wrote. After setting it up, I can help with the method while you do the arithmetic.',true)}</details>
-      <details class="home-more"><summary>Examples and supported problems</summary><p class="muted" style="font-size:14px;margin:14px 0 0">Fractions: <b>3/4 + 5/6</b>, <b>2 1/3 − 3/4</b>, <b>2/3 × 3/5</b>, <b>3 ÷ 1/4</b>, and <b>1/4 ÷ 3</b>. Other shapes the app knows: <b>148 × 19</b> (standard algorithm), <b>3,660 ÷ 30</b> (place value strategy), <b>8 × 10^5 × 6</b> or <b>47 × 10^6</b> (powers of ten), <b>4.5 × 1,000</b> or <b>36.5 ÷ 10^2</b> (moving the decimal point), <b>round 2.98 to the nearest tenth</b>, <b>3.45 + 2.7</b> or <b>12.5 − 3.75</b> (adding and subtracting decimals), <b>3.4 × 6</b>, <b>2.5 × 1.2</b> or <b>4.8 ÷ 0.6</b> (multiplying and dividing decimals), <b>2 + 3 × 4</b> or <b>49 ÷ (34 − 27) × 9</b> (order of operations), <b>1,144 ÷ 11</b> or <b>40)8,760</b> (dividing; add <b>area model</b> for the area model), <b>(24 ÷ 4) × 2 vs 12</b> (less than, equal to, or greater than), <b>A: 8 + 4 B: (8 + 4) ÷ 2</b> (the relationship), <b>half of the sum of 17 and 9</b> (write the expression), <b>six hundred forty-seven and eight hundred ninety-two thousandths</b> (standard form). Use x or × for times, ÷ or / for divide, ^ for the exponent. Add <b>area model</b> after a multiplication or division to walk through it as an area model. Age stories with a known age, half that age, and years added or taken away, and the paper-company story about sheets, packages, and boxes, can be typed in full. For equal-group stories, include the total, how many fit in each group, and the question about how many groups can be filled or how many boxes are needed to hold everything. Other story shapes: type the expression you wrote, like <b>3 × 12 − 2</b>.</p></details>
+      <details class="home-more"><summary>Examples and supported problems</summary><p class="muted" style="font-size:14px;margin:14px 0 0">Fractions: <b>3/4 + 5/6</b>, <b>2 1/3 − 3/4</b>, <b>2/3 × 3/5</b>, <b>3 ÷ 1/4</b>, and <b>1/4 ÷ 3</b>. For two people using portions of one whole, include what each used and the question about both people. Other shapes the app knows: <b>148 × 19</b> (standard algorithm), <b>3,660 ÷ 30</b> (place value strategy), <b>8 × 10^5 × 6</b> or <b>47 × 10^6</b> (powers of ten), <b>4.5 × 1,000</b> or <b>36.5 ÷ 10^2</b> (moving the decimal point), <b>round 2.98 to the nearest tenth</b>, <b>3.45 + 2.7</b> or <b>12.5 − 3.75</b> (adding and subtracting decimals), <b>3.4 × 6</b>, <b>2.5 × 1.2</b> or <b>4.8 ÷ 0.6</b> (multiplying and dividing decimals), <b>2 + 3 × 4</b> or <b>49 ÷ (34 − 27) × 9</b> (order of operations), <b>1,144 ÷ 11</b> or <b>40)8,760</b> (dividing; add <b>area model</b> for the area model), <b>(24 ÷ 4) × 2 vs 12</b> (less than, equal to, or greater than), <b>A: 8 + 4 B: (8 + 4) ÷ 2</b> (the relationship), <b>half of the sum of 17 and 9</b> (write the expression), <b>six hundred forty-seven and eight hundred ninety-two thousandths</b> (standard form). Use x or × for times, ÷ or / for divide, ^ for the exponent. Add <b>area model</b> after a multiplication or division to walk through it as an area model. Age stories with a known age, half that age, and years added or taken away, and the paper-company story about sheets, packages, and boxes, can be typed in full. For equal-group stories, include the total, how many fit in each group, and the question about how many groups can be filled or how many boxes are needed to hold everything. Other story shapes: type the expression you wrote, like <b>3 × 12 − 2</b>.</p></details>
     </div>`;
   const q=id=>app.querySelector("#"+id); const inp=q("hwq");
   q("back").onclick=home;
@@ -8184,17 +8185,29 @@ function hwEntry(prefill, err){
     else if(form==='auto')r=parseHomework(inp.value);
     else {r=parseDecimalFormHomework(inp.value)||parseDecimalFormHomework(prefix[form]+inp.value)||{err:'Enter the decimal number or number words for the selected form first.'};if(r?.skill&&r.skill!==form)r={err:'The selected problem type and the question ask for different forms. Change the type or edit the entry; your work is still here.'};}
     if(r.err){
-      const setup=form==='auto'&&/[a-z]{2}/i.test(inp.value)&&/\d\s*[\/⁄]\s*\d|[½¼¾⅛⅜⅝⅞]/.test(inp.value);
+      const parts=fractionStoryAmounts(inp.value);
+      const setup=form==='auto'&&/[a-z]{2}/i.test(inp.value)&&parts.length>0;
       q('hw-story-setup').hidden=!setup;
-      q("hwerr").textContent=setup?'I need your help setting up this story. Edit the question or type the fraction math below.':r.err; inp.focus(); return; } if(r.fraction||r.wordStory){if(r.fraction&&!r.explicitMethod)r.method=q("hwfractionmethod").value;fractionHomeworkStart(r);return;} pendingHW=r; next(); };
-  q('hw-story-go').onclick=()=>{
+      if(setup){
+        const field=q('hw-story-math'),requested=fractionStoryMethod(fractionStoryText(inp.value));
+        if(requested)q('hw-story-tool').value=requested.method;
+        q('hw-story-parts').innerHTML=[...parts,'+','−','×','÷'].map(token=>'<button type="button" class="btn quiet small" aria-label="Insert '+esc(token)+'">'+esc(token)+'</button>').join('');
+        for(const button of q('hw-story-parts').querySelectorAll('button'))button.onclick=()=>{
+          field.setRangeText(button.textContent,field.selectionStart,field.selectionEnd,'end');field.focus();q('hw-story-msg').textContent='';
+        };
+        q('hwerr').textContent='What does the question ask you to find? Tap the amounts and a sign, or type the math for one step.';
+        field.focus();
+      }else{q('hwerr').textContent=r.err;inp.focus();}
+      return; } if(r.fraction||r.wordStory){if(r.fraction&&!r.explicitMethod)r.method=q("hwfractionmethod").value;fractionHomeworkStart(r);return;} pendingHW=r; next(); };
+  q('hw-story-setup').onsubmit=event=>{
+    event.preventDefault();
     const task=parseFractionHomework(q('hw-story-math').value);
-    if(!task?.fraction||!['+','−'].includes(task.op)){q('hw-story-msg').textContent=task?.err||'For this tool, type two amounts with + or − between them.';return;}
-    task.method=q('hw-story-tool').value;
+    if(!task?.fraction){q('hw-story-msg').textContent=task?.err||'Choose two amounts with an operation sign between them.';return;}
+    if(['+','−'].includes(task.op))task.method=q('hw-story-tool').value;
     task.learnerStory=inp.value.trim().slice(0,1400);
     fractionHomeworkStart(task);
   };
-  inp.addEventListener('input',()=>{q('hw-story-setup').hidden=true;q('hw-story-msg').textContent='';q('hw-story-math').value='';});
+  inp.addEventListener('input',()=>{q('hw-story-setup').hidden=true;q('hw-story-msg').textContent='';q('hw-story-tool').value='area';q('hw-story-math').value='';q('hwerr').textContent='';});
   q("hwgo").onclick=go; inp.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); go(); } });
   inp.focus({preventScroll:true});
 }
@@ -13903,6 +13916,49 @@ function parseFractionHomework(text){
   if(op==='÷'&&!((a.d===1&&a.n>=1&&b.n===1&&b.d>=2)||(a.n===1&&a.d>=2&&b.d===1&&b.n>=1)))return {err:'For fraction division, this route supports a whole number ÷ a unit fraction, or a unit fraction ÷ a whole number, like 3 ÷ 1/4 or 1/4 ÷ 3.'};
   return {fraction:true,a,b,op,method,explicitMethod,label:cxText(a)+' '+op+' '+cxText(b)};
 }
+// Normalize the common fraction spellings used in prose for both the reader
+// and the editable setup. Keep the original text for display and saved work.
+function fractionStoryText(text){
+  const numbers=['one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+  const units={half:2,halves:2,third:3,fourth:4,quarter:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,twelfth:12};
+  const words=/\b(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[ -](half|halves|thirds?|fourths?|quarters?|fifths?|sixths?|sevenths?|eighths?|ninths?|tenths?|twelfths?)\b/g;
+  return fractionHomeworkText(text).replace(words,(_,n,d)=>(numbers.includes(n)?numbers.indexOf(n)+1:1)+'/'+(units[d]||units[d.slice(0,-1)]))
+    .replace(/\bhalf (?=of\b)/g,'1/2 ').replace(/\s*\/\s*/g,'/').replace(/[’‘]/g,"'");
+}
+function fractionStoryAmounts(text){
+  return [...new Set(fractionStoryText(text).match(/\b(?:\d+ )?\d+\/\d+\b/g)||[])].slice(0,12);
+}
+function fractionStoryMethod(text){
+  const m=text.match(/(?:^|[?.!;,]\s*|\s+)(?:use|using|with|show (?:your |the )?work (?:with|on)) (?:an? |the )?(area model|number line|equivalent fractions?)(?: to (?:solve(?: (?:it|the problem))?|show your work))?[.!?]*$/);
+  return m?{start:m.index,method:m[1]==='area model'?'area':m[1]==='number line'?'line':'algorithm'}:null;
+}
+// A part + part story needs two actions on the same whole and a question
+// about both actors. "Of the rest" and "what is left" describe other relations.
+function parseSharedWholeHomework(text){
+  const story=String(text||'').trim();if(story.length>1400)return null;
+  let s=fractionStoryText(story).replace(/^(?:(?:#|question|problem)\s*\d+[.):]?|\d+[.)])\s+/,'');
+  const requested=fractionStoryMethod(s);
+  if(requested)s=s.slice(0,requested.start).trim();
+  const ask=s.match(/(?:[.!?]\s*|\s+)((?:what (?:fraction|part)|how much)\b[^?!.]+)[?!.]*$/);
+  if(!ask)return null;
+  const facts=s.slice(0,ask.index).trim().split(/\s*[.!;]\s*|,?\s+and\s+/);
+  if(facts.length!==2)return null;
+  const verbs={ate:'eat',eats:'eat',used:'use',uses:'use',drank:'drink',drinks:'drink'};
+  const fact=/^(?:(?:her|his|their|my) (?:friend|sister|brother|classmate|cousin) )?([a-z][a-z'-]{0,30}) (\w+) (\d+\/\d+)(?: of)? (?:(an?|one|the|that|this) )?([a-z]+(?: [a-z]+){0,2})$/;
+  const [a,b]=facts.map(f=>f.match(fact));
+  if(!a||!b||!Object.hasOwn(verbs,a[2])||verbs[a[2]]!==verbs[b[2]]||a[1]===b[1])return null;
+  // An explicitly different whole, owner, or remainder changes what the fraction measures.
+  if(/\b(?:rest|remainder|remaining|leftover|another|other|different|second|each|her|his|their|my|not|more|less)\b/.test(a[5]+' '+b[5])||['a','an','one'].includes(b[4]))return null;
+  const whole=a[5],noun=whole.split(' ').at(-1),reference=b[5].replace(/^same /,'');
+  if(whole==='it'||(reference!==whole&&reference!==noun&&reference!=='it'))return null;
+  // Only literal text already constrained to simple words is used in this grammar.
+  const item='(?:'+whole+'|'+noun+')',both='(?:they(?: both)?|both of them|'+a[1]+' and '+b[1]+'|'+b[1]+' and '+a[1]+')';
+  const question=new RegExp('^(?:what (?:fraction|part)|how much)(?: of (?:the |that |this )?(?:whole )?'+item+')? did '+both+' '+verbs[a[2]]+'(?: altogether| all together| together| in all| in total| between them)?$');
+  if(!question.test(ask[1]))return null;
+  const r=parseFractionHomework(a[3]+' + '+b[3]);
+  if(!r?.fraction||r.a.n*r.b.d+r.b.n*r.a.d>r.a.d*r.b.d)return null;
+  return {...r,learnerStory:story,sharedWholeStory:true,method:requested?.method||r.method,explicitMethod:!!requested};
+}
 // Read both lengths, the common unit and the question before choosing addition.
 function parseTailorHomework(text){
   const story=String(text||'').replace(/\s+/g,' ').trim();
@@ -13963,6 +14019,12 @@ function tailorHomeworkSpec(task){
   return sp;
 }
 function fractionHomeworkTask(task){
+  if(task?.sharedWholeStory){
+    const r=parseSharedWholeHomework(task.learnerStory);
+    if(!r)return null;
+    if(!r.explicitMethod&&['algorithm','area','line'].includes(task.method))r.method=task.method;
+    return r;
+  }
   if(task?.tailorStory){const parsed=parseTailorHomework(task.tailorStory);return parsed?.fraction?parsed:null;}
   if(task?.weekly)return weeklyHomeworkTask(task);
   if(task?.wordStory)return wordHomeworkTask(task);
@@ -13971,19 +14033,20 @@ function fractionHomeworkTask(task){
   // Preserve unreduced original operands. Integers need their original d=1 in division.
   const t=f=>f?.d===1?String(f.n):operand(f),r=parseFractionHomework(t(task.a)+' '+task.op+' '+t(task.b))||parseFractionHomework(operand(task.a)+' '+task.op+' '+operand(task.b));
   if(!r?.fraction)return null;
-  const learnerStory=typeof task.learnerStory==='string'&&['+','−'].includes(r.op)?task.learnerStory.trim().slice(0,1400):'';
+  const learnerStory=typeof task.learnerStory==='string'?task.learnerStory.trim().slice(0,1400):'';
   return {...r,...(learnerStory?{learnerStory}:{}),method:['algorithm','area','line'].includes(task.method)?task.method:r.method};
 }
 function fractionHomeworkSpec(task){
   if(task.tailorStory)return tailorHomeworkSpec(task);
   if(task.weekly)return weeklyHomeworkSpec(task);
   if(task.wordStory)return wordHomeworkSpec(task);
-  if(task.op==='×')return cxFractionProduct({a:task.a,b:task.b,mode:'area'});
-  if(task.op==='÷')return cxFractionDivision({d:task.a.d===1?task.b.d:task.a.d,N:task.a.d===1?task.a.n:task.b.n,share:task.a.d!==1,mode:'model'});
-  const spec=cxFractionCombine({...task,regroup:task.op==='−'&&task.a.n%task.a.d/task.a.d<task.b.n%task.b.d/task.b.d&&task.a.n>=task.a.d});
+  let spec;
+  if(task.op==='×')spec=cxFractionProduct({a:task.a,b:task.b,mode:'area'});
+  else if(task.op==='÷')spec=cxFractionDivision({d:task.a.d===1?task.b.d:task.a.d,N:task.a.d===1?task.a.n:task.b.n,share:task.a.d!==1,mode:'model'});
+  else spec=cxFractionCombine({...task,regroup:task.op==='−'&&task.a.n%task.a.d/task.a.d<task.b.n%task.b.d/task.b.d&&task.a.n>=task.a.d});
   if(task.learnerStory){
     const drawing=spec.visual;
-    spec.visual=st=>'<p class="lpstory">'+esc(task.learnerStory)+'</p><p>Your math sentence: <b>'+esc(task.label)+'</b>.</p>'+drawing(st);
+    spec.visual=st=>'<p class="lpstory">'+esc(task.learnerStory)+'</p><p>'+(task.sharedWholeStory?'Both portions together':'Your math sentence')+': <b>'+esc(task.label)+'</b>.</p>'+drawing(st);
     spec.problemKey=homeworkDraftKey(task);
   }
   return spec;
@@ -14064,7 +14127,7 @@ function fractionHomeworkStart(request,resume){
     if(!window.confirm(`You have ${HOMEWORK_DRAFT_LIMIT} saved homework problems. Replace the oldest one, “${homeworkDraftLabel(oldest.task)},” with this problem?`))return;
   }
   if(cur&&phase==='q')leaveProblem();cur=null;mode=task.wordStory?'hw:word':'hw:fraction';
-  const sp=fractionHomeworkSpec(task),bp={name:task.weekly?'Unit 4 homework':task.wordStory?'Word problem homework':'Fraction homework',lesson:0,skill:task.weekly?weeklyHomeworkItem(task.itemId).skill:task.storyType==='decimal'?'decaddsub':task.storyType==='group-count'?'divide':task.wordStory?'expressions':'fracaddsub',make:(load,phase,i=0)=>task.weekly?weeklyHomeworkExample(task,i):fractionHomeworkSpec(task.wordStory?wordHomeworkExample(task,i):task.op==='×'?{...task,a:{n:i+2,d:5},b:{n:1,d:3}}:task.op==='÷'?{...task,a:{n:i+2,d:1},b:{n:1,d:5}}:{...task,tailorStory:null,learnerStory:null,a:{n:i+3,d:4},b:{n:1,d:6}})};bp.model=()=>bp.make(1,'model',0);
+  const sp=fractionHomeworkSpec(task),bp={name:task.weekly?'Unit 4 homework':task.wordStory?'Word problem homework':'Fraction homework',lesson:0,skill:task.weekly?weeklyHomeworkItem(task.itemId).skill:task.storyType==='decimal'?'decaddsub':task.storyType==='group-count'?'divide':task.wordStory?'expressions':'fracaddsub',make:(load,phase,i=0)=>task.weekly?weeklyHomeworkExample(task,i):fractionHomeworkSpec(task.wordStory?wordHomeworkExample(task,i):task.op==='×'?{...task,learnerStory:null,a:{n:i+2,d:5},b:{n:1,d:3}}:task.op==='÷'?{...task,learnerStory:null,a:{n:i+2,d:1},b:{n:1,d:5}}:{...task,tailorStory:null,learnerStory:null,sharedWholeStory:false,a:{n:i+3,d:4},b:{n:1,d:6}})};bp.model=()=>bp.make(1,'model',0);
   const it={phase:'guided',spec:sp,load:1};lp={id:task.wordStory?'homework-word':'homework-fraction',homework:task,bp,items:[it,{phase:'summary'}],i:0,load:1,results:[],t0:Date.now()};
   lpItemStart(it);
   if(resume){it.st={...it.st,...resume.st,msg:'',msgKind:'',stepEvents:lpTrimEvents(resume.st.stepEvents)};it.step=sp.next(it.st);lpPrepareStep(it);it.recorded=!!resume.recorded;lp.results=Array.isArray(resume.results)?resume.results.slice(-2):[];}
