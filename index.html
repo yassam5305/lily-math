@@ -549,6 +549,9 @@ button.u5-block:focus-visible{outline:3px solid #111;outline-offset:-3px;z-index
 .walter-calm-help select{display:block;width:100%;max-width:100%;font:inherit;margin:8px 0}
 .wd-methods{display:grid;grid-template-columns:1fr;gap:8px;margin:6px 0 10px}
 .wd-methods .btn{text-align:left;min-height:44px;white-space:normal}
+.walter-calm-heading{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.walter-calm-heading img{width:48px;height:48px;object-fit:contain;flex:none}
+.walter-calm-heading h3{margin:0}
 .walter-calm-help #wd-more{border-top:1px solid var(--line);margin-top:10px}
 .walter-calm-help [hidden],.lpmsg[hidden]{display:none}
 .lpmsg:empty{display:none}
@@ -1876,7 +1879,7 @@ function genPrimes(level, focus){
 }
 
 // ---- Multi-digit multiplication (5.NBT.5) ----
-const BUILD="v10.28.0 · November 24, 2026";
+const BUILD="v10.29.0 · December 6, 2026";
 // The written work so far: factors, regrouped digits above the top factor, partial-product rows (a row may be only partly written), and the total.
 // Digits are written one per two-character column (like the SWUN page), so a regrouped digit can sit above its column as "+7".
 function stackMul(a,b,parts,total,carries){
@@ -4097,6 +4100,7 @@ function normalize(p){ // fill in anything missing (older saves, imports)
   out.homePracticeLesson=homePracticeLessonId(p.homePracticeLesson);
   out.readingSize=['large','largest'].includes(p.readingSize)?p.readingSize:'standard';
   out.decimalWarmup=warmNormalize(p.decimalWarmup);
+  out.unit6Warmup=warmNormalize(p.unit6Warmup);
   return out;
 }
 // Player names are data, including names that happen to match Object prototype keys.
@@ -4726,19 +4730,20 @@ function home(){
   const showFocus = !!target; // with nothing open or due, Focus would just be Mix; the note below says when the next check-in is
   const doneLine = sessionDone ? walterNote("rest","You reached a stopping point. Rest now, and come back when you're ready.",true) : "";
   const saved=homeSavedWork(),nextUp=homePracticeRecommendation();
-  const resumeRow=(row,i)=>`<div class="home-saved-row"><div><b>${esc(row.title)}</b><p class="muted">${row.kind==='lesson'?(row.resume.focus?"Teacher’s focus · ":"Lesson practice · ")+(LP_PHASE_NAME[row.resume.phase]||'Saved steps'):row.resume.st.k===0&&row.resume.task.wordStory?'Homework · Write the expression':'Homework · Saved steps'}</p></div><button class="btn${i===0?' primary':''}" ${row.kind==='lesson'?'id="lpresume"':i===0?'id="dailygo"':''} ${i===0?'data-dailygo':''} data-home-resume="${i}" aria-label="Resume ${esc(row.title)}">Resume ${row.kind==='homework'?'my homework':'lesson'}</button></div>`;
+  const resumeRow=(row,i)=>`<div class="home-saved-row"><div><b>${esc(row.title)}</b><p class="muted">${row.kind==='lesson'?(row.resume.focus?"Teacher’s focus · ":"Lesson practice · ")+(LP_PHASE_NAME[row.resume.phase]||'Saved steps'):row.resume.st.k===0&&row.resume.task.wordStory?'Homework · Write the expression':'Homework · Saved steps'}</p></div><button class="btn" ${row.kind==='lesson'?'id="lpresume"':i===0?'id="dailygo"':''} ${i===0?'data-dailygo':''} data-home-resume="${i}" aria-label="Resume ${esc(row.title)}">Resume ${row.kind==='homework'?'my homework':'lesson'}</button></div>`;
   const resumeHTML=saved.length?`<section class="card home-saved" id="dailycard"><h2>Keep going</h2>${saved.slice(0,2).map(resumeRow).join('')}${saved.length>2?`<details><summary>More saved work (${saved.length-2})</summary>${saved.slice(2).map((row,i)=>resumeRow(row,i+2)).join('')}</details>`:''}</section>`:'';
-  const practiceHTML=`<section class="card home-today" id="${saved.length?'homerecommendation':'dailycard'}"><p class="home-kicker">Recommended practice</p><h2>${esc(nextUp.title)}</h2><p class="muted home-desc">${esc(nextUp.description)}</p>${stale&&!S.homePracticeLesson&&(nextUp.kind==='assigned'||nextUp.kind==='mapped')?`<p class="muted week-guess" id="stalepin">If your class moved on, ask a grown-up to update the lesson in Parents.</p>`:''}<div class="actions"><button class="btn${saved.length?'':' primary'}" id="${saved.length?'homepractice':'dailygo'}" ${saved.length?'':'data-dailygo'} ${nextUp.kind==='today'?'data-skill="today"':nextUp.kind==='mapped'?'data-skill="week"':''}>${esc(nextUp.label)}</button></div></section>`;
+  const practiceHTML=`<section class="card home-today" id="${saved.length?'homerecommendation':'dailycard'}"><p class="home-kicker">Recommended practice</p><h2>${esc(nextUp.title)}</h2><p class="muted home-desc">${esc(nextUp.description)}</p>${stale&&!S.homePracticeLesson&&(nextUp.kind==='assigned'||nextUp.kind==='mapped')?`<p class="muted week-guess" id="stalepin">If your class moved on, ask a grown-up to update the lesson in Parents.</p>`:''}<div class="actions"><button class="btn" id="${saved.length?'homepractice':'dailygo'}" ${saved.length?'':'data-dailygo'} ${nextUp.kind==='today'?'data-skill="today"':nextUp.kind==='mapped'?'data-skill="week"':''}>${esc(nextUp.label)}</button></div></section>`;
   const homeworkHTML=`<section class="card hw home-help" id="homehelp"><h2>Get homework help</h2><p class="home-desc">Bring a problem from your page. Walter can help you with a step.</p><div class="actions"><button class="btn" data-skill="hw:check">Type my problem</button><button class="btn quiet" data-week-hub="grid">Find my worksheet</button></div><details class="home-more"${foldAttr("hw")}><summary>Practice with new numbers</summary><div class="home-more-body">${Object.keys(HW_MODES).map(id=>{const h=HW_MODES[id];return `<button class="skill" data-skill="hw:${id}"><span class="name">${esc(h.name)}</span></button>`;}).join('')}</div></details></section>`;
   const feedbackHTML=teacherFeedbackHomeHTML()+decimalStoryHomeHTML();
   const weekWork=weeklyHomeworkHomeHTML();
   app.innerHTML=`
     <div class="topbar home-bar"><div class="walter-heading"><img class="walter-home" data-walter-cue="home-greeting" src="${WALTER_ART.work}" alt="" width="112" height="112"><div class="walter-greeting"><h1 style="margin:0" tabindex="-1">Hi, ${esc(S.name)}.</h1><p>Walter’s here if you get stuck.</p></div></div><button class="btn quiet small" id="grown">Parents</button></div>${warnHTML()}
-    <div class="home-unit5-shortcut"><button type="button" class="btn quiet" id="homeunit5jump" aria-controls="walter-unit5-home">Unit 5 · Fractions with Walter</button></div>
+    ${walterUnit6HomeHTML()}
     ${resumeHTML}
     ${warmHome()}
     ${saved.length?homeworkHTML+practiceHTML:practiceHTML+homeworkHTML}
-    ${walterUnit5HomeHTML()}
+    <div class="home-unit5-shortcut"><button type="button" class="btn quiet" id="homeunit5jump" aria-controls="unit5review">Review Unit 5 · Adding fractions</button></div>
+    <details id="unit5review" class="home-more"><summary>Unit 5 lessons</summary>${walterUnit5HomeHTML()}</details>
     ${doneLine}
     ${homeWinHTML()}
     ${weekWork}
@@ -4768,18 +4773,58 @@ function home(){
   const recommended=app.querySelector(saved.length?'#homepractice':'#dailygo');
   if(nextUp.kind==='assigned'||nextUp.kind==='check')recommended.onclick=()=>startHomeLesson(nextUp.id,nextUp.kind==='check',!!nextUp.focus);
   app.querySelector('#homeunit5jump').onclick=()=>{
+    app.querySelector('#unit5review').open=true;
     const heading=app.querySelector('#walter-unit5-home h2');
     if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'smooth'});}
   };
   const warmStart=app.querySelector("#warm-start"),warmSetup=app.querySelector("#warm-setup");
   if(warmStart)warmStart.onclick=warmBegin;
+  app.querySelector("#warm-unit6-start").onclick=warmBeginUnit6;
   if(warmSetup)warmSetup.onclick=grownups;
   walterUnit5BindHome(); bindWeeklyHomework(); bindDecimalStoryHome(); bindFolds(); armWalterMotion();
   app.querySelector(".topbar h1").focus({preventScroll:true});
   try{window.scrollTo(0,0);}catch(e){}
 }
+// Fraction warm-ups keep their own draft, history, and review queue per player.
+let warmUnit6Active=false;
+const WARM_FRACTION_KINDS=['fractionEqual','fractionUnits','fractionExchange','fractionSubtract'];
+function warmFractionCard(d){
+  const slot=d.index,load=warmLoad(d.load),den=({1:[4,6,8],2:[6,8,12],3:[8,10,12]})[load][d.seed%3],half=den/2;
+  const whole=load===1?1:load,top=1+Math.floor(d.seed/3)%(half-1),other=half+1;
+  let c;
+  if(slot===0||slot===2)c={kind:'fractionEqual',q:`${top}/${half} = ?/${den}. What goes on top?`,goal:top*2,
+    hint:'Look at how the bottom number changed. Do the same multiplication to the top number.',
+    example:'Different example: 1/7 = 3/21. Both counts were multiplied by 3.',fractions:[{n:top,d:half}],count:true};
+  else if(slot===1)c={kind:'fractionUnits',q:`What is the smallest bottom number that both 1/${half} and 1/${den} can use?`,goal:den,
+    hint:'Count multiples of each bottom number. Find the first number in both lists.',
+    example:'Different example: thirds and fifths can both be written as fifteenths.',fractions:[{n:1,d:half},{n:1,d:den}],count:true};
+  else if(slot===4)c={kind:'fractionExchange',q:`You have ${whole} ${top}/${den}. Exchange one whole for ${den} pieces. How many whole groups are left?`,goal:whole-1,
+    hint:'Cross out just one whole group. Count the whole groups that remain.',
+    example:'Different example: 4 2/9 becomes 3 wholes and 11 ninths. The amount stays the same.',fractions:[{n:whole*den+top,d:den}],count:true};
+  else if(slot===5)c={kind:'fractionExchange',q:`In ${whole} ${top}/${den}, exchange one whole for ${den} pieces. How many fractional pieces do you have now, including the original ${top}?`,goal:den+top,
+    hint:'Count the pieces from the one whole you exchanged, then include the fractional pieces you already had.',
+    example:'Different example: 2 1/20 becomes 1 whole and 21 twentieths: 20 pieces from one whole plus 1 original piece.',fractions:[{n:whole*den+top,d:den}],count:true};
+  else {
+    const a=slot===3?{n:other,d:den}:{n:whole*den+top,d:den},b=slot===3?{n:1,d:half}:{n:other,d:den};
+    c={kind:'fractionSubtract',q:slot===7?`Jo has ${cxText(a)} meters of ribbon and cuts off ${cxText(b)} meters. How much ribbon is left?`:`${cxText(a)} − ${cxText(b)}`,goal:(a.n*b.d-b.n*a.d)/(a.d*b.d),
+      hint:'Use equal-sized pieces. If the first fraction part is too small, exchange one whole for pieces before taking any away.',
+      example:'Different example: 2 1/5 − 3/5. Rename 2 1/5 as 1 whole and 6 fifths. Take away 3 fifths to leave 1 3/5.',fractions:[a,b],count:false};
+  }
+  return {...c,fraction:true,givens:c.fractions.flatMap(f=>[f.n,f.d]),picture:'Each strip is one whole. Use the original amounts to draw matching pieces on paper. Cross out only the pieces being taken away.'};
+}
+function warmBeginUnit6(){
+  warmUnit6Active=true;
+  const w=S.unit6Warmup;w.enabled=true;
+  if(!w.draft){
+    const seed=Math.floor(Math.random()*60000);
+    w.serial++;w.draft={unit6:true,newCoach:true,length:8,index:0,seed,topic:'subtract',kind:'subtract',load:1,entry:'',checked:false,miss:false,moves:[],last:'',observed:[]};
+    warmReviewReady(w,w.draft,Date.now());save();
+  }
+  warmRender();
+}
+function warmGoUnit6(){home();const h=app.querySelector('#walter-unit6-home h2');h.tabIndex=-1;h.focus({preventScroll:true});h.scrollIntoView({block:'start'});}
 // A short opt-in practice route. Enrollment, drafts and observations belong to the active profile.
-const WARMUP_NAMES={coach:'Coach Walter',change:'Change one digit',read:'Write a decimal',fact:'A familiar fact',relation:'Place-value relationships',times:'Decimal multiplication',share:'Decimal division',power:'Powers of ten',compare:'Compare decimals',round:'Round decimals',add:'Add decimals',subtract:'Subtract decimals',story:'Ribbon stories'};
+const WARMUP_NAMES={fractionEqual:'Equal fractions',fractionUnits:'Matching piece sizes',fractionExchange:'Exchange a whole',fractionSubtract:'Subtract fractions',coach:'Coach Walter',change:'Change one digit',read:'Write a decimal',fact:'A familiar fact',relation:'Place-value relationships',times:'Decimal multiplication',share:'Decimal division',power:'Powers of ten',compare:'Compare decimals',round:'Round decimals',add:'Add decimals',subtract:'Subtract decimals',story:'Ribbon stories'};
 const WARMUP_ROTATION=['times','share','power','compare','times','round','share','add','power','subtract'];
 const WARMUP_MOVES={hint:'Give me a clue',picture:'Show a place chart',example:'Try a different example'};
 const WARMUP_LENGTH=8;
@@ -4801,6 +4846,12 @@ function warmItemKey(card){
   return card.kind==='compare'?'compare '+[...card.givens].sort((a,b)=>a-b).join(' '):card.q;
 }
 function warmPrepareNext(d,history){
+  if(d.unit6){
+    d.load=warmNextLoad(history,warmFractionCard(d).kind);
+    const recent=new Set(history.map(r=>r.key));
+    for(let i=0;i<96;i++){d.seed++;if(!recent.has(warmItemKey(warmFractionCard(d))))break;}
+    return;
+  }
   // The opening fact and its first decimal application deliberately share their numbers.
   d.kind=d.index===5?WARMUP_PARTNER[d.topic]:d.topic;
   d.load=warmNextLoad(history,d.kind);
@@ -4875,6 +4926,7 @@ function warmStory(seed,startMissing,delayed=false){
 }
 function warmReviewCard(d){
   const kind=d.reviewKind;
+  if(WARM_FRACTION_KINDS.includes(kind))return warmFractionCard({...d,index:{fractionEqual:2,fractionUnits:1,fractionExchange:5,fractionSubtract:7}[kind],load:d.reviewLoad});
   if(kind==='story')return warmStory(d.seed,d.reverse,true);
   const n=2+d.seed%6;
   if(kind==='relation'){
@@ -4952,14 +5004,14 @@ function warmNormalize(raw){
   const src=raw&&typeof raw==='object'?raw:{};
   const history=(Array.isArray(src.history)?src.history:[]).filter(r=>r&&Object.hasOwn(WARMUP_NAMES,r.kind)&&Number.isFinite(r.time)).slice(-90)
     .map(r=>({kind:r.kind,time:r.time,help:!!r.help,miss:!!r.miss,seed:warmCount(r.seed),load:[1,2,3].includes(r.load)?r.load:null,key:String(r.key||"").slice(0,160),prompted:!!r.prompted,repeat:!!r.repeat,setAside:!!r.setAside,delayed:!!r.delayed,signature:String(r.signature||'').slice(0,80),observed:warmObservations(r.observed)}));
-  const reviewKinds=[...WARMUP_ROTATION,'story','relation'];
+  const reviewKinds=[...WARMUP_ROTATION,'story','relation',...WARM_FRACTION_KINDS];
   const reviews=(Array.isArray(src.reviews)?src.reviews:[]).filter(r=>r&&reviewKinds.includes(r.kind)&&Number.isFinite(r.due)).slice(0,30)
     .map(r=>({kind:r.kind,load:warmLoad(r.load),due:r.due,signature:String(r.signature||'').slice(0,80)}));
   const state={enabled:src.enabled===true,serial:warmCount(src.serial),history,reviews};
   const d=src.draft;
   const length=d?.length===WARMUP_LENGTH?WARMUP_LENGTH:3;
   if(d&&Number.isSafeInteger(d.index)&&d.index>=0&&d.index<=length&&WARMUP_ROTATION.includes(d.topic)){
-    state.draft={length,load:warmLoad(d.load),kind:WARMUP_ROTATION.includes(d.kind)?d.kind:d.topic,index:d.index,seed:warmCount(d.seed),topic:d.topic,reverse:!!d.reverse,
+    state.draft={unit6:d.unit6===true,length,load:warmLoad(d.load),kind:WARMUP_ROTATION.includes(d.kind)?d.kind:d.topic,index:d.index,seed:warmCount(d.seed),topic:d.topic,reverse:!!d.reverse,
       challenge:['coach','change','practice'].includes(d.challenge)&&d.newCoach&&length===8?d.challenge:'',
       prediction:['less','equal','more'].includes(d.prediction)?d.prediction:'',
       covered:!!d.covered,direct:!!d.direct,
@@ -4975,6 +5027,7 @@ function warmNormalize(raw){
   return state;
 }
 function warmBegin(){
+  warmUnit6Active=false;
   const state=S.decimalWarmup;
   if(!state.enabled)return;
   if(!state.draft){
@@ -5021,6 +5074,7 @@ function warmDigitChange(card,entry){
   return {ok:true};
 }
 function warmCard(d){
+  if(d.unit6)return d.index===0&&d.reviewKind?warmReviewCard(d):warmFractionCard(d);
   if(['coach','change'].includes(d.challenge)&&d.index===5)return warmChallenge(d);
   if(d.newCoach){
     if(d.index===0&&d.reviewKind)return warmReviewCard(d);
@@ -5063,6 +5117,7 @@ function warmBaseCard(d){
   }
 }
 function warmChart(card){
+  if(card.fraction)return '<p>'+esc(card.picture)+'</p>'+card.fractions.map((f,i)=>cxFractionBars(f,'Original amount '+(i+1))).join('');
   if(card.kind==='fact'){
     const count=card.groups;
     return '<p>Use these circles as groups. On paper, put dots in each group or share the total one dot at a time.</p><div class="warm-groups" role="img" aria-label="'+count+' empty groups">'+'<span aria-hidden="true"></span>'.repeat(count)+'</div>';
@@ -5152,23 +5207,24 @@ function warmSettings(){
   const planned=practiced?warmNextLoad(w.history,practiced.kind):null;
   const next=practiced?'<p>Next time Walter asks about '+WARMUP_NAMES[practiced.kind].toLowerCase()+', he’ll '+(planned>practiced.load?'try a stretch question':planned<practiced.load?'start with a smaller step':'stay at the same difficulty with new numbers')+'.</p>':'';
   return '<section class="card"><h2>Warm-up with Walter</h2><label><input type="checkbox" id="warm-enable" '+(w.enabled?'checked':'')+'> Show the decimal warm-up for '+esc(S.name)+'</label><p>Eight questions connect place value with decimal calculations. Two fresh first-try answers on the same skill and difficulty can bring a stretch. Two different problems needing retries can bring a smaller step. On a later day, Walter offers a fresh question at the difficulty already practiced.</p>'+
-    (recent.length?'<p>Recent warm-up work</p><ul>'+(earlierCheck?[earlierCheck,...recent]:recent).map(warmParentRow).join('')+'</ul>':'')+unfinished+paired+next+'</section>';
+    (recent.length?'<p>Recent warm-up work</p><ul>'+(earlierCheck?[earlierCheck,...recent]:recent).map(warmParentRow).join('')+'</ul>':'')+unfinished+paired+next+'</section>'+warmUnit6Settings();
 }
 function warmHome(){
   const w=S.decimalWarmup;
-  if(!w.enabled)return location.hash==='#decimal-warmup'?'<section class="card"><h2>Decimal warm-up</h2><button class="btn" id="warm-setup">Open warm-up settings for '+esc(S.name)+'</button></section>':'';
-  return '<section class="card"><h2>'+esc(S.name)+'’s warm-up with Walter</h2><p>'+(w.draft?.length===3?'Finish your saved three-question warm-up.':'Eight short questions. Walter picks the next one as you go.')+' You can pause anytime.</p><button class="btn" id="warm-start">'+(w.draft?'Continue my warm-up':'Start my warm-up')+'</button></section>';
+  const unit6='<h3>Get ready for Unit 6</h3><p>Eight short questions: equal pieces, subtraction, and exchanging a whole.</p><button class="btn" id="warm-unit6-start">'+(S.unit6Warmup.draft?'Continue Unit 6 warm-up':'Start Unit 6 warm-up')+'</button>';
+  if(!w.enabled)return '<section class="card"><h2>Warm up with Walter</h2>'+unit6+(location.hash==='#decimal-warmup'?'<section class="card"><h2>Decimal warm-up</h2><button class="btn" id="warm-setup">Open warm-up settings for '+esc(S.name)+'</button></section>':'')+'</section>';
+  return '<section class="card"><h2>'+esc(S.name)+'’s warm-up with Walter</h2><p>'+(w.draft?.length===3?'Finish your saved three-question warm-up.':'Eight short questions. Walter picks the next one as you go.')+' You can pause anytime.</p>'+unit6+'<h3>Decimal practice</h3><button class="btn" id="warm-start">'+(w.draft?'Continue my warm-up':'Start my warm-up')+'</button></section>';
 }
 function warmUnitFive(){
   home();
   app.querySelector('#homeunit5jump')?.click();
 }
 function warmRender(){
-  const w=S.decimalWarmup,d=w.draft;
+  const w=warmUnit6Active?S.unit6Warmup:S.decimalWarmup,d=w.draft;
   if(!w.enabled||!d){home();return;}
   if(d.index===(d.length||3)){
-    app.innerHTML='<section class="card"><h1>Warm-up complete</h1>'+walterNote('work','That’s the end of this warm-up. Ready for fractions?',true)+'<div class="actions"><button class="btn primary" id="warm-unit">Go to Unit 5</button><button class="btn" id="warm-home">Back to all math</button></div></section>';
-    delete w.draft;save();app.querySelector('#warm-unit').onclick=warmUnitFive;app.querySelector('#warm-home').onclick=home;app.querySelector('#warm-unit').focus();return;
+    app.innerHTML='<section class="card"><h1>Warm-up complete</h1>'+walterNote('work','That’s the end of this warm-up. Ready for fractions?',true)+'<div class="actions"><button class="btn primary" id="warm-unit">Go to Unit 6</button><button class="btn" id="warm-home">Back to all math</button></div></section>';
+    delete w.draft;save();app.querySelector('#warm-unit').onclick=warmGoUnit6;app.querySelector('#warm-home').onclick=home;app.querySelector('#warm-unit').focus();return;
   }
   const card=warmCard(d),q=s=>app.querySelector(s);
   const delayed=!!(d.newCoach&&d.reviewKind&&d.index===0);
@@ -5195,8 +5251,8 @@ function warmRender(){
     : '<button class="btn quiet small" id="warm-piece-open">Help me with the counting part</button>'):'';
   app.innerHTML='<div class="topbar"><button class="btn quiet" id="warm-home">Pause &amp; Home</button><span>Warm-up · '+(d.index+1)+' of '+(d.length||3)+'</span></div>'+warnHTML()+'<section class="card"><h1 tabindex="-1">'+(delayed?'Try this one your way':card.story?'A ribbon story':WARMUP_NAMES[card.kind])+'</h1>'+
     (card.bridge?'<p>You already checked <b>'+card.bridge+'</b>.</p>':'')+'<p class="big-num" id="warm-prompt">'+esc(prompt)+'</p>'+readAloudButton(prompt,'warm-read')+storyOptions+predictionHTML+
-    (d.direct&&card.story?'':warmTaskHTML(card,d))+pieceHTML+'<form id="warm-form" '+(planOpen?'hidden':'')+'><label for="warm-answer">My answer</label><div class="actions"><input class="ans" id="warm-answer" aria-describedby="warm-prompt" inputmode="decimal" maxlength="24" value="'+esc(d.entry)+'" '+(d.checked?'readonly':'')+'><button class="btn primary">'+(d.checked?'Next':'Check')+'</button></div></form><div id="warm-status" role="status"></div><p id="warm-prediction-check" hidden></p>'+
-    (d.checked?'':'<div class="actions">'+helpMoves.map(([k,label])=>'<button class="btn quiet small" data-warm-help="'+k+'">'+(k==='picture'&&card.story?'Show the parts':k==='picture'&&card.kind==='fact'?'Show equal groups':k==='picture'&&card.kind==='relation'?'Show both squares':label)+'</button>').join('')+'</div>')+
+    (d.direct&&card.story?'':warmTaskHTML(card,d))+pieceHTML+'<form id="warm-form" '+(planOpen?'hidden':'')+'><label for="warm-answer">My answer</label><div class="actions"><input class="ans" id="warm-answer" aria-describedby="warm-prompt" inputmode="'+(card.fraction?'text':'decimal')+'" maxlength="24" value="'+esc(d.entry)+'" '+(d.checked?'readonly':'')+'><button class="btn primary">'+(d.checked?'Next':'Check')+'</button></div></form><div id="warm-status" role="status"></div><p id="warm-prediction-check" hidden></p>'+
+    (d.checked?'':'<div class="actions">'+helpMoves.map(([k,label])=>'<button class="btn quiet small" data-warm-help="'+k+'">'+(k==='picture'&&card.fraction?'Show fraction strips':k==='picture'&&card.story?'Show the parts':k==='picture'&&card.kind==='fact'?'Show equal groups':k==='picture'&&card.kind==='relation'?'Show both squares':label)+'</button>').join('')+'</div>')+
     (!d.checked&&d.length===WARMUP_LENGTH?'<button class="btn quiet small" id="warm-aside" '+(d.canSetAside?'':'hidden')+'>Set this one aside</button>':'')+
     '<div id="warm-reply" aria-live="polite"></div></section>';
   const feedback=msg=>{q('#warm-status').innerHTML=walterNote('work',esc(msg),true);};
@@ -5272,7 +5328,7 @@ function warmRender(){
     save();warmRender();
   };
   const record=setAside=>{
-    const key=warmItemKey(card),load=card.challenge?2:delayed?d.reviewLoad:card.story?2:d.length===WARMUP_LENGTH&&d.index>=2?d.load:null;
+    const key=warmItemKey(card),load=card.challenge?2:delayed?d.reviewLoad:card.story?2:d.unit6?d.load:d.length===WARMUP_LENGTH&&d.index>=2?d.load:null;
     const repeat=w.history.filter(r=>r.kind===card.kind&&(delayed||r.load===load)).slice(delayed?-90:-12).some(r=>r.key===key||(delayed&&r.signature===warmSignature(card)));
     const row={kind:card.kind,seed:d.seed,time:Date.now(),help:d.moves.length>0||!!d.fractionHelp||seen.includes('count-help')||seen.includes('covered')||seen.includes('prediction'),miss:d.miss,load,key,repeat,prompted:!!card.bridge,setAside,signature:warmSignature(card),observed:seen.slice(),delayed};
     w.history.push(row);if(d.newCoach)warmSchedule(w,row);
@@ -5298,6 +5354,13 @@ function warmRender(){
     if(card.challenge==='change'){
       const result=warmDigitChange(card,d.entry);
       if(!result.ok){if(!result.format)markMiss();feedback(result.msg);save();return;}
+      d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();return;
+    }
+    if(card.fraction){
+      const f=cxRead(d.entry),number=/^\d+$/.test(d.entry)?Number(d.entry):null;
+      if(card.count?number===null:!f){feedback(card.count?'Type a whole-number count.':'Type a fraction, mixed number, or whole number, such as 1/2 or 1 1/2.');save();return;}
+      const correct=card.count?number===card.goal:Math.abs(f.n/f.d-card.goal)<1e-10;
+      if(!correct){markMiss();feedback(card.hint);if(!d.moves.includes('hint'))d.moves.push('hint');d.last='hint';save();return;}
       d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();return;
     }
     const fraction=d.entry.match(/^(\d{1,9})\s*\/\s*(\d{1,9})$/);
@@ -5328,6 +5391,11 @@ function warmRender(){
     }
     d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();
   };
+}
+
+function warmUnit6Settings(){
+  const w=S.unit6Warmup,d=w.draft;
+  return '<section class="card"><h2>Unit 6 warm-up</h2><p>Build toward fraction subtraction with equal fractions, matching pieces, and exchanging a whole. These short answer checks are separate from checked lesson methods.</p>'+(w.history.length?'<ul>'+w.history.slice(-8).map(warmParentRow).join('')+'</ul>':'<p>No Unit 6 warm-up answers saved yet.</p>')+(d?'<p>A Unit 6 warm-up is saved.'+(d.moves?.length?' Walter gave help on the unfinished question.':'')+'</p>':'')+'</section>';
 }
 // Homework practice: the exact problem shapes on the worksheet, whatever the adaptive level says. Level-neutral (never moves the dots).
 const HW_MODES={
@@ -9939,7 +10007,8 @@ function walterPracticeWorkspace(){
  show(cur.workToolMode==='scratch'?'scratch':'model');
 }
 const WALTER_UNIT5_LESSONS = Array.from({length:10}, (_, i) => 'U5L' + (i + 1));
-const walterNextDayLesson = id => id==='U4L9'||WALTER_UNIT5_LESSONS.includes(id);
+const WALTER_UNIT6_LESSONS = Array.from({length:11}, (_, i) => 'U6L' + (i + 1));
+const walterNextDayLesson = id => id==='U4L9'||WALTER_UNIT5_LESSONS.includes(id)||WALTER_UNIT6_LESSONS.includes(id);
 const walterUnit5Lesson = id => WALTER_UNIT5_LESSONS.includes(id);
 
 function walterUnit5Work(item) {
@@ -9977,15 +10046,16 @@ function walterUnit5HomeHTML() {
     }).join('') + '</section>';
 }
 function walterUnit5BindHome() {
-  app.querySelectorAll('[data-walter-unit5],[data-walter-decimal-story]').forEach(button => {
+  app.querySelectorAll('[data-walter-unit5],[data-walter-unit6],[data-walter-decimal-story]').forEach(button => {
     button.onclick = () => {
-      const id = button.dataset.walterUnit5||button.dataset.walterDecimalStory, action = walterUnit5HomeAction(id);
+      const id = button.dataset.walterUnit5||button.dataset.walterUnit6||button.dataset.walterDecimalStory, action = walterUnit5HomeAction(id);
       if (action === 'resume') lpResume();
       else startHomeLesson(id, action === 'check');
     };
   });
 }
 function walterUnit5RefreshHome() {
+  walterUnit6RefreshHome();
   const storyTile=app.querySelector('#walter-decimal-story-home');if(storyTile&&S&&storyTile.querySelector('button')?.dataset.action!==walterUnit5HomeAction('U4L9')){storyTile.outerHTML=walterDecimalStoryHomeHTML();walterUnit5BindHome();}
   const tile = app.querySelector('#walter-unit5-home');
   if (!tile || !S || ![...tile.querySelectorAll('[data-walter-unit5]')].some(button =>
@@ -9994,6 +10064,28 @@ function walterUnit5RefreshHome() {
   tile.outerHTML = walterUnit5HomeHTML();
   walterUnit5BindHome();
   if (focused) app.querySelector(`[data-walter-unit5="${focused}"]`)?.focus({preventScroll:true});
+}
+
+const WALTER_UNIT6_LABELS=['Estimate a difference','Subtract with an area model','Practice the area model','Subtract on a number line','Practice number-line jumps','Subtract with equal fractions','Practice equal fractions','Exchange a whole in an area model','Practice exchanging a whole','Exchange a whole with equal fractions','Practice mixed-number subtraction'];
+function walterUnit6Suggested(){
+  if(lpResumeReady()&&!S.lessonResume.focus&&WALTER_UNIT6_LESSONS.includes(S.lessonResume.id))return S.lessonResume.id;
+  if(WALTER_UNIT6_LESSONS.includes(S.homePracticeLesson))return S.homePracticeLesson;
+  const due=WALTER_UNIT6_LESSONS.filter(id=>walterUnit5HomeAction(id)==='check').sort((a,b)=>S.lessons[a].due-S.lessons[b].due);
+  return due[0]||WALTER_UNIT6_LESSONS.find(id=>!S.lessons?.[id]?.sessions)||'U6L11';
+}
+function walterUnit6HomeHTML(){
+  const id=walterUnit6Suggested(),action=walterUnit5HomeAction(id);
+  const row=lid=>{const n=+lid.slice(3),a=walterUnit5HomeAction(lid),label={resume:'Keep going',check:'Start check-in',start:'Start lesson'}[a];return `<div class="home-saved-row"><div><b>Lesson ${n} · ${WALTER_UNIT6_LABELS[n-1]}</b></div><button class="btn quiet" data-walter-unit6="${lid}" data-action="${a}" aria-label="${label}, Unit 6 Lesson ${n}">${label}</button></div>`;};
+  return `<section class="card home-today" id="walter-unit6-home"><p class="home-kicker">Focus on Unit 6</p><h2>Subtract fractions with Walter</h2><p>Match the size of the pieces, subtract, and learn when to exchange a whole.</p><p><b>Lesson ${+id.slice(3)} · ${WALTER_UNIT6_LABELS[+id.slice(3)-1]}</b></p><div class="actions"><button class="btn primary" id="unit6start" data-walter-unit6="${id}" data-action="${action}">${action==='resume'?'Keep going with Unit 6':action==='check'?'Start a Unit 6 check-in':'Practice Unit 6'}</button></div><details id="unit6lessons" class="home-more"><summary>Choose a Unit 6 lesson</summary><div class="home-more-body">${WALTER_UNIT6_LESSONS.map(row).join('')}<p class="muted">Lesson 12 is a calendar review entry, not a separate lesson here.</p></div></details></section>`;
+}
+function walterUnit6RefreshHome(){
+  const tile=app.querySelector('#walter-unit6-home');if(!tile||!S)return;
+  const primary=tile.querySelector('#unit6start');
+  if(primary.dataset.walterUnit6===walterUnit6Suggested()&&![...tile.querySelectorAll('[data-walter-unit6]')].some(b=>b.dataset.action!==walterUnit5HomeAction(b.dataset.walterUnit6)))return;
+  const open=tile.querySelector('details').open,active=tile.contains(document.activeElement)?document.activeElement:null,id=active?.dataset.walterUnit6,wasPrimary=active===primary,wasSummary=active?.tagName==='SUMMARY';
+  tile.outerHTML=walterUnit6HomeHTML();app.querySelector('#unit6lessons').open=open;walterUnit5BindHome();
+  if(wasSummary)app.querySelector('#unit6lessons summary').focus({preventScroll:true});
+  else if(id)app.querySelector(wasPrimary?'#unit6start':`#unit6lessons [data-walter-unit6="${id}"]`)?.focus({preventScroll:true});
 }
 
 function walterUnit5NextDay(now){const day=new Date(now);day.setDate(day.getDate()+1);day.setHours(0,0,0,0);return +day;}
@@ -11390,7 +11482,7 @@ function walterDiagnosticHTML(d,context){
   const probing=d.open&&d.probeOpen&&!d.pick&&!d.action&&!word;
   const message=d.open&&!probing?(word?WALTER_MATH_WORDS[d.word][1]:d.message):'';
   return `<section id="walter-diagnostic" class="walter-calm-help${message?' has-reply':''}" aria-label="Walter’s help" tabindex="-1">
-    ${message?`<h3>${word?esc(WALTER_MATH_WORDS[d.word][0]):'Walter'}</h3><p id="wd-message" role="status">${esc(message)}</p>${typeof readAloudButton==='function'?readAloudButton(message,'wd-reply'):''}${!word&&d.action?walterDiagnosticVisual(d.action,d,context):''}<div class="actions">${!word&&d.action?button('stuck','yes','That did not help'):''}<button type="button" class="btn quiet small" data-wd-close>Back to my work</button>${word?'<button type="button" class="btn quiet small" data-wd-words-back>Other help</button>':''}</div>`:''}
+    ${message?`<div class="walter-calm-heading"><img src="${WALTER_ART.work}" alt="" width="48" height="48"><h3>${word?esc(WALTER_MATH_WORDS[d.word][0]):'Walter'}</h3></div><p id="wd-message" role="status">${esc(message)}</p>${typeof readAloudButton==='function'?readAloudButton(message,'wd-reply'):''}${!word&&d.action?walterDiagnosticVisual(d.action,d,context):''}<div class="actions">${!word&&d.action?button('stuck','yes','That did not help'):''}<button type="button" class="btn quiet small" data-wd-close>Back to my work</button>${word?'<button type="button" class="btn quiet small" data-wd-words-back>Other help</button>':''}</div>`:''}
     ${probing?`<div class="wd-probe"><p>${esc(p.question)}</p><div class="actions">${[...p.options,['unsure','I am not sure yet']].map(([id,label])=>button('probe',id,label)).join('')}</div><p class="muted">This explores an idea. Your answer still needs its own check.</p><button type="button" class="btn quiet small" data-wd-close>Back to my work</button></div>`:''}
     <div class="walter-help-menus">
       <details id="wd-ways" name="walter-help-mode" data-wd-menu="ways"${d.menu==='ways'?' open':''}><summary data-wd-open>Try another way</summary><div class="wd-methods">${walterDiagnosticActions(context).filter(id=>!d.declined.includes(id)).map(id=>button('action',id,WALTER_DIAGNOSTIC_ACTIONS[id])).join('')}</div>
@@ -11672,7 +11764,7 @@ function lpStart(id, delayed, resume, focus){ focus=!!(focus || (resume&&resume.
   if(generationVersion>=6&&bp.openStoryMake)bp.goal="Use the story question to decide what to count. Test your own container count, check the amount used and the remainder, then decide the final count.";
   const blocked=generationVersion===1?[]:resume?(Array.isArray(resume.blocked)?resume.blocked.filter(x=>typeof x==="string").slice(-80):[]):(S.lessonLog||[]).slice(-80).map(lpRecordFingerprint).filter(Boolean);
   const used=new Set(blocked), focusSupport=resume?resume.focusSupport||null:lpRecurringSupport(id,focus); lpUsed=new Set();
-  const mixedChoices=generationVersion>=2&&resume? (Array.isArray(resume.mixedChoices)?resume.mixedChoices.filter(x=>x&&LP_LESSONS[x.id]&&x.id!==id&&Number.isInteger(x.load)&&x.load>=1&&x.load<=3):[]) : focus||delayed&&walterUnit5Lesson(id)?[]:lpReached().filter(x=>x!==id&&(S.lessons||{})[x]&&+S.lessons[x].sessions>0).map(x=>({id:x,load:lpLoadFor(x)}));
+  const mixedChoices=generationVersion>=2&&resume? (Array.isArray(resume.mixedChoices)?resume.mixedChoices.filter(x=>x&&LP_LESSONS[x.id]&&x.id!==id&&Number.isInteger(x.load)&&x.load>=1&&x.load<=3):[]) : focus||delayed&&walterNextDayLesson(id)?[]:lpReached().filter(x=>x!==id&&(S.lessons||{})[x]&&+S.lessons[x].sessions>0).map(x=>({id:x,load:lpLoadFor(x)}));
   const versioned=blue=>generationVersion>=6&&blue.openStoryMake?{...blue,make:blue.openStoryMake}:generationVersion>=4&&blue.storyMake?{...blue,make:(load,phase,index,preferred)=>blue.storyMake(load,phase,index,preferred,generationVersion===4)}:generationVersion<3&&blue.legacyMake?{...blue,make:blue.legacyMake,model:blue.legacyModel,repair:blue.legacyRepair}:blue;
   const make=(original,L,ph,i)=>{const blue=versioned(original);return generationVersion===1?{phase:ph,spec:blue.make(L,ph,i),load:L}:lpFreshSpec(blue,L,ph,i,used);};
   lpSeeded(seed,()=>{ if(delayed){ items.push(make(bp,load,"delayed",0));
@@ -12765,7 +12857,7 @@ function cxEstimate(o){
  const {a,b,op,unit5}=o,bench=f=>Math.round(f.n/f.d*2)/2,A=bench(a),B=bench(b),val=op==='+'?A+B:A-B;
  const benchmark=(f,answer)=>cxNum(unit5?`Choose the nearest whole or half for ${cxText(f)}. If tied, use the larger mark.`:`Choose the nearest whole or half benchmark for ${cxText(f)}. If tied, use the larger benchmark here.`,answer,'fraction-estimate');
  const steps=[benchmark(a,A),benchmark(b,B),cxNum('Use those estimates in the original operation.',val,'fraction-estimate')];
- if(unit5){
+ {
   for(const [i,step] of steps.entries()){
    const check=step.check;
    step.input={type:'text',ph:'whole number or half'};
@@ -12774,7 +12866,7 @@ function cxEstimate(o){
     if(!Number.isFinite(n))return {ok:false,fmt:true,msg:u5BenchmarkFormat};
     return check(n,st);
    };
-   u5Card(step,i<2?'benchmark':'estimate-total',i<2?{a:[a,b][i],sourceIndex:i}:{a,b,checkedBench:[u5Half(A),u5Half(B)]});
+   if(unit5)u5Card(step,i<2?'benchmark':'estimate-total',i<2?{a:[a,b][i],sourceIndex:i}:{a,b,checkedBench:[u5Half(A),u5Half(B)]});
   }
  }
  return cxSeq({kind:'fraction-estimate',title:`Estimate ${cxText(a)} ${op} ${cxText(b)}`,steps,answer:val,audit:{family:'estimate',a,b,op,result:val},done:()=>`Benchmark estimate: <b>${val}</b>. This is an estimate, not the exact result.`});
@@ -12820,13 +12912,13 @@ function cxAdditionDrawing(a,b,st){
 
 function cxFractionCombine(o){const {a,b,op,method,regroup}=o,value=op==='+'?cxAdd(a,b):cxSub(a,b),minD=a.d*b.d/gcd(a.d,b.d),sp={kind:'fraction-'+method,discoveryTopic:op==='+'?'fraction-addition':'fraction-subtraction',methodName:method==='line'?'number line':method==='area'?'equal-part area model':'equivalent-fraction algorithm',methodEvidence:'equivalent-parts-'+method,title:`${cxText(a)} ${op} ${cxText(b)}`,answer:value.n/value.d,answerCheck:v=>cxEq(cxRead(v),value),audit:{family:'fraccombine',a,b,op,result:value,method},init:()=>({D:null,an:null,bn:null,combined:null,stage:'denominator',jumps:[],cur:a,remaining:b}),script:[],next:st=>{
   if(st.stage==='denominator')return cxStep({prompt:'Choose a common denominator for both original fractions (at most 120).',input:{type:'num'},auto:minD,check:v=>{const n=lpNum(v);if(!Number.isInteger(n)||n<=0||n>120)return {ok:false,fmt:true,msg:'Choose a positive whole-number denominator up to 120.'};if(n%a.d||n%b.d)return {ok:false,safe:true,code:'common-unit',msg:'Test whether both original denominators divide your choice evenly.'};return {ok:true,apply:()=>{st.D=n;st.stage='first';}};}},'common-unit');
-  if(st.stage==='first')return cxNum(`Rename the first amount entirely as ${st.D}ths. Numerator?`,a.n*st.D/a.d,'fraction-equivalent',()=>{st.an=a.n*st.D/a.d;st.stage='second';});
-  if(st.stage==='second')return cxNum(`Rename the second amount entirely as ${st.D}ths. Numerator?`,b.n*st.D/b.d,'fraction-equivalent',()=>{st.bn=b.n*st.D/b.d;st.stage=method==='line'?'jump':regroup?'exchange':'combine';});
-  if(st.stage==='exchange')return cxFields('Show the first amount after exchanging one whole for fractional pieces.',['Wholes left','Fractional pieces'],[Math.floor(a.n/a.d)-1,a.n*st.D/a.d%st.D+st.D],'fraction-exchange',()=>{st.stage='combine';});
+  if(st.stage==='first')return cxNum(`Rewrite the entire first amount with ${st.D} on the bottom. What goes on top?`,a.n*st.D/a.d,'fraction-equivalent',()=>{st.an=a.n*st.D/a.d;st.stage='second';});
+  if(st.stage==='second')return cxNum(`Rewrite the entire second amount with ${st.D} on the bottom. What goes on top?`,b.n*st.D/b.d,'fraction-equivalent',()=>{st.bn=b.n*st.D/b.d;st.stage=method==='line'?'jump':regroup?'exchange':'combine';});
+  if(st.stage==='exchange')return cxFields(`In ${cxText(a)}, exchange one whole for ${st.D} equal pieces. How many whole groups and fractional pieces do you have now?`,['Wholes left','Fractional pieces'],[Math.floor(a.n/a.d)-1,a.n*st.D/a.d%st.D+st.D],'fraction-exchange',()=>{st.stage='combine';});
   if(st.stage==='jump'){if(st.remaining.n===0){st.stage='final';return sp.next(st);}return cxStep({prompt:`Choose a positive jump, up to ${cxText(st.remaining)} remaining.`,input:{type:'text',ph:'fraction or mixed number'},auto:cxText(st.remaining),check:v=>{const f=cxRead(v);if(!f||f.n<=0)return {ok:false,fmt:true,msg:'Choose a positive fraction or whole-number jump.'};if(f.n*st.remaining.d>st.remaining.n*f.d)return {ok:false,safe:true,code:'fraction-combine',msg:'Test a jump that fits the amount still needed.'};if(st.D%f.d)return {ok:false,safe:true,code:'common-unit',msg:'Choose a jump in the checked equal-part units.'};return {ok:true,apply:()=>{st.pending=f;st.stage='landing';}};}},'fraction-combine');}
   if(st.stage==='landing'){const landing=op==='+'?cxAdd(st.cur,st.pending):cxSub(st.cur,st.pending);return cxFrac(`Move ${op==='+'?'forward':'back'} by your ${cxText(st.pending)} jump from ${cxText(st.cur)}. Landing?`,landing,'fraction-combine',()=>{st.jumps.push({from:st.cur,to:landing,jump:st.pending});st.cur=landing;st.remaining=cxSub(st.remaining,st.pending);st.stage='jump';});}
-  if(st.stage==='combine')return cxNum(`Combine the checked piece counts: ${st.an} ${op} ${st.bn}.`,op==='+'?st.an+st.bn:st.an-st.bn,'fraction-combine',()=>{st.combined=op==='+'?st.an+st.bn:st.an-st.bn;st.stage='final';});
-  if(st.stage==='final')return cxFrac('Write the result, simplifying the fraction when possible.',value,'fraction-combine',()=>{st.stage='done';});return null;},
+  if(st.stage==='combine')return cxNum(`${op==='+'?'Add':'Subtract'} the checked piece counts: ${st.an} ${op} ${st.bn}. Keep ${st.D} on the bottom.`,op==='+'?st.an+st.bn:st.an-st.bn,'fraction-combine',()=>{st.combined=op==='+'?st.an+st.bn:st.an-st.bn;st.stage='final';});
+  if(st.stage==='final')return cxFrac('Write the result as a fraction or mixed number.',value,'fraction-combine',()=>{st.stage='done';});return null;},
   oneShot:st=>method==='line'&&st.jumps.length<=1,
   visual:st=>method==='area'?cxFractionBars(a,'First original amount',st.D)+cxFractionBars(b,'Second original amount',st.D):method==='line'?cxFractionLine(st,op)+`<p>Current point: ${cxText(st.cur)}. Amount still to ${op==='+'?'add':'subtract'}: ${cxText(st.remaining)}.</p>${st.jumps.map(j=>`<p>Checked: ${cxText(j.from)} → ${cxText(j.to)} (${op}${cxText(j.jump)})</p>`).join('')}`:st.an!==null?`<p>Checked first numerator: ${st.an}, denominator: ${st.D}.${st.bn!==null?` Checked second numerator: ${st.bn}.`:''}</p>`:'',done:()=>`${cxText(a)} ${op} ${cxText(b)} = <b>${cxText(value)}</b>.`};
  // Use the same two drawings in the area-addition lesson and matching homework.
@@ -13041,6 +13133,7 @@ function cxOrdinary(skill,level,focus){let id=focus?.lessonId;if(!id||!LP_CURRIC
  for(const c of cards){const comp=c.evidence?.component,base={t:'Use the original quantities and checked work for this card.',curriculumGuide:c.curriculumGuide,unit5:c.unit5};
   if(c.input.type==='nums'){c.input.labels.forEach((label,j)=>steps.push({...base,check:wc(ci(c.prompt+' '+label+'?',+c.auto[j]),comp)}));}
   else if(c.input.type==='mc')steps.push({...base,check:wc(cm(c.prompt,c.input.options,c.auto),comp)});
+  else if(c.input.type==='text'&&comp==='fraction-estimate')steps.push({...base,check:wc({q:c.prompt,type:'input',text:true,display:String(c.auto),answer:+c.auto,validate:v=>c.check(v).ok},comp)});
   else if(c.input.type==='text')steps.push({...base,check:wc({q:c.prompt,type:'input',text:true,display:String(c.auto),answer:cxRead(c.auto)?.n/cxRead(c.auto)?.d,validate:v=>cxEq(cxRead(v),cxRead(c.auto))&&(comp!=='fraction-simplify'||gcd(parseFraction(String(v))?.n||0,parseFraction(String(v))?.d||1)===1)},comp)});
   else steps.push({...base,check:wc(ci(c.prompt,+c.auto),comp)});
  }
