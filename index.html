@@ -1879,7 +1879,7 @@ function genPrimes(level, focus){
 }
 
 // ---- Multi-digit multiplication (5.NBT.5) ----
-const BUILD="v10.29.0 · December 6, 2026";
+const BUILD="v10.30.0 · December 6, 2026";
 // The written work so far: factors, regrouped digits above the top factor, partial-product rows (a row may be only partly written), and the total.
 // Digits are written one per two-character column (like the SWUN page), so a regrouped digit can sit above its column as "+7".
 function stackMul(a,b,parts,total,carries){
@@ -5000,10 +5000,20 @@ function warmCountTask(card,load){
 }
 
 function warmCount(n){return Number.isSafeInteger(n)&&n>=0?n:0;}
+// Bounded observations survive leaving a question. No keystrokes or hidden answers.
+function warmChecks(raw){return (Array.isArray(raw)?raw:[]).filter(e=>e&&Number.isFinite(e.t)&&['ok','miss','format','trial'].includes(e.outcome)).slice(-40).map(e=>({t:e.t,step:String(e.step||'answer').slice(0,40),value:String(e.value??'').slice(0,64),outcome:e.outcome,supported:!!e.supported}));}
+function warmHelpLog(raw){return (Array.isArray(raw)?raw:[]).filter(e=>e&&Number.isFinite(e.t)&&typeof e.text==='string').slice(-20).map(e=>({t:e.t,kind:String(e.kind||'feedback').slice(0,30),text:e.text.slice(0,500)}));}
+function warmObserve(d,step,value,outcome){
+  d.checks=warmChecks([...(d.checks||[]),{t:Date.now(),step,value,outcome,supported:!!(d.moves?.length||d.fractionHelp||d.pieceOpen||d.observed?.includes('prediction')||d.observed?.includes('covered'))}]);
+}
+function warmRememberHelp(d,kind,text){
+  text=String(text||'').slice(0,500);if(!text)return;
+  if(!(d.helpLog||[]).some(e=>e.kind===kind&&e.text===text))d.helpLog=warmHelpLog([...(d.helpLog||[]),{t:Date.now(),kind,text}]);
+}
 function warmNormalize(raw){
   const src=raw&&typeof raw==='object'?raw:{};
   const history=(Array.isArray(src.history)?src.history:[]).filter(r=>r&&Object.hasOwn(WARMUP_NAMES,r.kind)&&Number.isFinite(r.time)).slice(-90)
-    .map(r=>({kind:r.kind,time:r.time,help:!!r.help,miss:!!r.miss,seed:warmCount(r.seed),load:[1,2,3].includes(r.load)?r.load:null,key:String(r.key||"").slice(0,160),prompted:!!r.prompted,repeat:!!r.repeat,setAside:!!r.setAside,delayed:!!r.delayed,signature:String(r.signature||'').slice(0,80),observed:warmObservations(r.observed)}));
+    .map(r=>({kind:r.kind,time:r.time,help:!!r.help,miss:!!r.miss,seed:warmCount(r.seed),load:[1,2,3].includes(r.load)?r.load:null,key:String(r.key||"").slice(0,160),prompted:!!r.prompted,repeat:!!r.repeat,setAside:!!r.setAside,delayed:!!r.delayed,signature:String(r.signature||'').slice(0,80),checks:warmChecks(r.checks),helpLog:warmHelpLog(r.helpLog),observed:warmObservations(r.observed)}));
   const reviewKinds=[...WARMUP_ROTATION,'story','relation',...WARM_FRACTION_KINDS];
   const reviews=(Array.isArray(src.reviews)?src.reviews:[]).filter(r=>r&&reviewKinds.includes(r.kind)&&Number.isFinite(r.due)).slice(0,30)
     .map(r=>({kind:r.kind,load:warmLoad(r.load),due:r.due,signature:String(r.signature||'').slice(0,80)}));
@@ -5017,7 +5027,7 @@ function warmNormalize(raw){
       covered:!!d.covered,direct:!!d.direct,
       newCoach:d.newCoach===true && length===8,storySeed:warmCount(d.storySeed),storyReverse:!!d.storyReverse,
       reviewKind:reviewKinds.includes(d.reviewKind)?d.reviewKind:'',reviewLoad:warmLoad(d.reviewLoad),
-      observed:warmObservations(d.observed),pieceEntry:String(d.pieceEntry||'').slice(0,12),pieceOpen:!!d.pieceOpen,
+      checks:warmChecks(d.checks),helpLog:warmHelpLog(d.helpLog),observed:warmObservations(d.observed),pieceEntry:String(d.pieceEntry||'').slice(0,12),pieceOpen:!!d.pieceOpen,
       selectedPlace:WARM_PLACES.includes(d.selectedPlace)?d.selectedPlace:'',pieceMiss:!!d.pieceMiss,dots:Math.min(999,warmCount(d.dots)),
       entry:String(d.entry??'').slice(0,24),miss:!!d.miss,checked:!!d.checked,
       canSetAside:!!d.canSetAside,factSetAside:!!d.factSetAside,fractionHelp:!!d.fractionHelp,
@@ -5255,8 +5265,9 @@ function warmRender(){
     (d.checked?'':'<div class="actions">'+helpMoves.map(([k,label])=>'<button class="btn quiet small" data-warm-help="'+k+'">'+(k==='picture'&&card.fraction?'Show fraction strips':k==='picture'&&card.story?'Show the parts':k==='picture'&&card.kind==='fact'?'Show equal groups':k==='picture'&&card.kind==='relation'?'Show both squares':label)+'</button>').join('')+'</div>')+
     (!d.checked&&d.length===WARMUP_LENGTH?'<button class="btn quiet small" id="warm-aside" '+(d.canSetAside?'':'hidden')+'>Set this one aside</button>':'')+
     '<div id="warm-reply" aria-live="polite"></div></section>';
-  const feedback=msg=>{q('#warm-status').innerHTML=walterNote('work',esc(msg),true);};
+  const feedback=msg=>{if(!d.checked&&['miss','format'].includes(d.checks?.at(-1)?.outcome))warmRememberHelp(d,'feedback',msg);q('#warm-status').innerHTML=walterNote('work',esc(msg),true);};
   const show=k=>{
+    warmRememberHelp(d,k,k==='picture'?(card.picture||'Place chart showing the original quantities.'):card[k]);
     const reply=q('#warm-reply');
     reply.innerHTML=k==='picture'?warmChart(card):walterNote('clue',esc(card[k]),true)+readAloudButton(card[k],'warm-read-clue');
   };
@@ -5276,7 +5287,8 @@ function warmRender(){
   if(q('#warm-direct'))q('#warm-direct').onclick=()=>{d.direct=true;d.covered=false;save();warmRender();app.querySelector('#warm-answer').focus();};
   for(const b of app.querySelectorAll('[data-predict]'))b.onclick=()=>{d.prediction=b.dataset.predict;note('prediction');save();warmRender();app.querySelector('[data-predict="'+d.prediction+'"]').focus();};
   const input=q('#warm-answer');
-  const markMiss=()=>{
+  const markMiss=(step='answer',value=input.value)=>{
+    warmObserve(d,step,value,'miss');
     if(d.miss)d.canSetAside=true;
     d.miss=true;
     if(d.canSetAside&&q('#warm-aside'))q('#warm-aside').hidden=false;
@@ -5290,8 +5302,8 @@ function warmRender(){
     const good=picking?b.dataset.unknown===(card.story.startMissing?'start':'end'):
       b.dataset.expression===(card.story.startMissing?'minus':'plus');
     const key=picking?'unknown':'expression';
-    if(good){note(key);save();warmRender();app.querySelector('[data-expression],#warm-answer')?.focus();}
-    else{markMiss();note(key+'-retry');feedback(picking?'Read the last sentence again. Is it asking about before Jo added some, or after?':'Imagine covering the missing part of your ribbon. Does your math sentence find that part?');save();}
+    if(good){warmObserve(d,key,b.dataset[key],'ok');note(key);save();warmRender();app.querySelector('[data-expression],#warm-answer')?.focus();}
+    else{markMiss(key,b.dataset[key]);note(key+'-retry');feedback(picking?'Read the last sentence again. Is it asking about before Jo added some, or after?':'Imagine covering the missing part of your ribbon. Does your math sentence find that part?');save();}
   };
   if(q('#warm-piece-open'))q('#warm-piece-open').onclick=()=>{
     d.pieceOpen=true;note('count-help');save();warmRender();app.querySelector('#warm-piece').focus();
@@ -5304,9 +5316,9 @@ function warmRender(){
     part.oninput=()=>{d.pieceEntry=part.value.slice(0,12);save();};
     q('#warm-piece-form').onsubmit=e=>{
       e.preventDefault();d.pieceEntry=part.value.slice(0,12);
-      if(!/^\d+$/.test(part.value.trim())){feedback('Type a whole number to check your count.');return;}
-      if(Number(part.value)!==countTask.count){markMiss();d.pieceMiss=true;save();warmRender();app.querySelector('#warm-piece').focus();return;}
-      note('count');save();warmRender();app.querySelector('#warm-answer').focus();
+      if(!/^\d+$/.test(part.value.trim())){warmObserve(d,'count',part.value,'format');feedback('Type a whole number to check your count.');save();return;}
+      if(Number(part.value)!==countTask.count){markMiss('count',part.value);d.pieceMiss=true;save();warmRender();app.querySelector('#warm-piece').focus();return;}
+      warmObserve(d,'count',part.value,'ok');note('count');save();warmRender();app.querySelector('#warm-answer').focus();
     };
   }
   function comparePrediction(){
@@ -5320,17 +5332,17 @@ function warmRender(){
   input.oninput=()=>{d.entry=input.value.slice(0,24);q('#warm-status').textContent='';comparePrediction();save();};
   q('[tabindex="-1"]').focus();
   app.querySelectorAll('[data-warm-help]').forEach(b=>b.onclick=()=>{
-    const k=b.dataset.warmHelp;if(k==='picture'){note('picture');note('chose-picture');}d.last=k;if(!d.moves.includes(k))d.moves.push(k);save();show(k);
+    const k=b.dataset.warmHelp;if(k==='picture'){note('picture');note('chose-picture');}d.last=k;if(!d.moves.includes(k))d.moves.push(k);show(k);save();
   });
   const advance=()=>{
-    Object.assign(d,{index:d.index+1,entry:'',prediction:'',covered:false,direct:false,checked:false,miss:false,canSetAside:false,fractionHelp:false,observed:[],pieceEntry:'',pieceMiss:false,pieceOpen:false,dots:0,selectedPlace:'',moves:[],last:''});
+    Object.assign(d,{index:d.index+1,entry:'',prediction:'',covered:false,direct:false,checked:false,miss:false,canSetAside:false,fractionHelp:false,observed:[],pieceEntry:'',pieceMiss:false,pieceOpen:false,dots:0,selectedPlace:'',moves:[],last:'',checks:[],helpLog:[]});
     if(d.length===WARMUP_LENGTH&&d.index>=2&&d.index<d.length)warmPrepareNext(d,w.history);
     save();warmRender();
   };
   const record=setAside=>{
     const key=warmItemKey(card),load=card.challenge?2:delayed?d.reviewLoad:card.story?2:d.unit6?d.load:d.length===WARMUP_LENGTH&&d.index>=2?d.load:null;
     const repeat=w.history.filter(r=>r.kind===card.kind&&(delayed||r.load===load)).slice(delayed?-90:-12).some(r=>r.key===key||(delayed&&r.signature===warmSignature(card)));
-    const row={kind:card.kind,seed:d.seed,time:Date.now(),help:d.moves.length>0||!!d.fractionHelp||seen.includes('count-help')||seen.includes('covered')||seen.includes('prediction'),miss:d.miss,load,key,repeat,prompted:!!card.bridge,setAside,signature:warmSignature(card),observed:seen.slice(),delayed};
+    const row={checks:warmChecks(d.checks),helpLog:warmHelpLog(d.helpLog),kind:card.kind,seed:d.seed,time:Date.now(),help:d.moves.length>0||!!d.fractionHelp||seen.includes('count-help')||seen.includes('covered')||seen.includes('prediction'),miss:d.miss,load,key,repeat,prompted:!!card.bridge,setAside,signature:warmSignature(card),observed:seen.slice(),delayed};
     w.history.push(row);if(d.newCoach)warmSchedule(w,row);
     w.history=w.history.slice(-90);
   };
@@ -5346,32 +5358,32 @@ function warmRender(){
     if(planOpen)return;
     if(card.moveDigit&&!seen.includes('place')){
       if(!d.selectedPlace){feedback('Tap a place for the digit, then type what it will be worth.');return;}
-      if(d.selectedPlace!==card.place){markMiss();feedback('Look at the place you started in. Which next-door place makes the digit worth the amount you want?');save();return;}
-      note('place');save();
+      if(d.selectedPlace!==card.place){markMiss('place',d.selectedPlace);feedback('Look at the place you started in. Which next-door place makes the digit worth the amount you want?');save();return;}
+      warmObserve(d,'place',d.selectedPlace,'ok');note('place');save();
       const track=q('.warm-place-track')?.closest('fieldset');if(track)track.outerHTML=warmTaskHTML(card,d);
     }
     d.entry=input.value.trim().slice(0,24);
     if(card.challenge==='change'){
       const result=warmDigitChange(card,d.entry);
-      if(!result.ok){if(!result.format)markMiss();feedback(result.msg);save();return;}
-      d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();return;
+      if(!result.ok){if(!result.format)markMiss();else warmObserve(d,'answer',d.entry,'format');feedback(result.msg);save();return;}
+      warmObserve(d,'answer',d.entry,'ok');d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();return;
     }
     if(card.fraction){
       const f=cxRead(d.entry),number=/^\d+$/.test(d.entry)?Number(d.entry):null;
-      if(card.count?number===null:!f){feedback(card.count?'Type a whole-number count.':'Type a fraction, mixed number, or whole number, such as 1/2 or 1 1/2.');save();return;}
+      if(card.count?number===null:!f){warmObserve(d,'answer',d.entry,'format');feedback(card.count?'Type a whole-number count.':'Type a fraction, mixed number, or whole number, such as 1/2 or 1 1/2.');save();return;}
       const correct=card.count?number===card.goal:Math.abs(f.n/f.d-card.goal)<1e-10;
       if(!correct){markMiss();feedback(card.hint);if(!d.moves.includes('hint'))d.moves.push('hint');d.last='hint';save();return;}
-      d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();return;
+      warmObserve(d,'answer',d.entry,'ok');d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();return;
     }
     const fraction=d.entry.match(/^(\d{1,9})\s*\/\s*(\d{1,9})$/);
     if(fraction&&Number(fraction[2])>0){
       const equivalent=Number(fraction[1])*1000000===Math.round(card.goal*1000000)*Number(fraction[2]);
-      d.fractionHelp=true;
+      warmObserve(d,'decimal-form',d.entry,'trial');d.fractionHelp=true;
       feedback(equivalent?'Your fraction has the right value. Can you write that same amount as a decimal?':'You wrote a fraction. Try writing its value as a decimal, then check it against the question.');
       save();return;
     }
-    if(/^\d+\.$/.test(d.entry)){feedback('Did you mean to add digits after the point? Finish the decimal, or remove the point for a whole number.');save();return;}
-    if(!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(d.entry)){feedback('Type a whole number or a decimal, such as 3 or 0.25.');save();return;}
+    if(/^\d+\.$/.test(d.entry)){warmObserve(d,'answer',d.entry,'format');feedback('Did you mean to add digits after the point? Finish the decimal, or remove the point for a whole number.');save();return;}
+    if(!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(d.entry)){warmObserve(d,'answer',d.entry,'format');feedback('Type a whole number or a decimal, such as 3 or 0.25.');save();return;}
     if(Number(d.entry)!==Number(card.goal.toFixed(6))){
       if(countTask && !seen.includes('count')&&card.bridge){
         markMiss();note('count');save();warmRender();
@@ -5385,11 +5397,11 @@ function warmRender(){
       }
       if(countTask && seen.includes('count')){markMiss();feedback('Your count is right. Use the place chart to write those '+countTask.unit+' as a decimal.');save();return;}
       if(d.miss){d.canSetAside=true;if(aside)aside.hidden=false;d.last='picture';note('picture');if(!d.moves.includes('picture'))d.moves.push('picture');show('picture');}
-      d.miss=true;
+      markMiss();
       const sameWhole=warmLoad(d.load)===2&&['times','share'].includes(card.kind)&&Number(d.entry)===Math.round(card.goal*100);
       feedback(sameWhole?'That matches the whole-number fact. What is one unit in this problem worth? Write the count in hundredths.':card.hint);save();return;
     }
-    d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();
+    warmObserve(d,'answer',d.entry,'ok');d.checked=true;record(false);save();warmRender();q('#warm-form button').focus();
   };
 }
 
@@ -7077,7 +7089,7 @@ function walterLinkNextCheck(events,context,outcome){
   const nextOutcome=({accepted:'ok',ok:'ok',miss:'miss',format:'format',trial:'trial'})[status];
   if(!nextOutcome)return 0;
   const same=events.filter(e=>e&&e.context===context&&e.signature&&e.type!=='modeled');let linked=0;
-  same.forEach((event,i)=>{if(event.nextOutcome)return;event.nextOutcome=nextOutcome;event.nextHelpBetween=same.length-i-1;event.nextCheckAt=Date.now();if(outcome?.code)event.nextCode=String(outcome.code).slice(0,64);if(outcome?.tag)event.nextTag=String(outcome.tag).slice(0,64);
+  same.forEach((event,i)=>{if(event.nextOutcome)return;event.nextOutcome=nextOutcome;if(outcome?.support)event.nextSupport=String(outcome.support).slice(0,30);event.nextHelpBetween=same.length-i-1;event.nextCheckAt=Date.now();if(outcome?.code)event.nextCode=String(outcome.code).slice(0,64);if(outcome?.tag)event.nextTag=String(outcome.tag).slice(0,64);
     const nextDraft=event.work?.field>=0?outcome?.fields?.[event.work.field]:outcome?.draft;
     if(event.work?.draft&&nextDraft)event.nextDraftChanged=event.work.draft!==nextDraft;
     if(outcome?.gridDigits&&event.gridPlace){
@@ -7117,7 +7129,28 @@ function walterDraftFingerprint(draft){
 function walterWorkEvidence(ctx,move){
   const code=ctx.tag||ctx.code;
   if(!ctx.work||!['miss','checked-mismatch'].includes(ctx.status)||!code||!ctx.component||!ctx.family)return null;
-  return {family:ctx.family,component:ctx.component,code,move,draft:ctx.work.draft||'',field:Number.isInteger(ctx.work.field)?ctx.work.field:-1,...([1,2,3].includes(ctx.work.load)?{load:ctx.work.load}:{}),...([1,2,3,4,5].includes(ctx.work.level)?{level:ctx.work.level}:{})};
+  return {family:ctx.family,component:ctx.component,code,move,draft:ctx.work.draft||'',problem:String(ctx.work.problem||'').slice(0,500),field:Number.isInteger(ctx.work.field)?ctx.work.field:-1,...([1,2,3].includes(ctx.work.load)?{load:ctx.work.load}:{}),...([1,2,3,4,5].includes(ctx.work.level)?{level:ctx.work.level}:{})};
+}
+// Read existing evidence rather than maintain a second learner database. Pending
+// checks can inform help, but never acquire the status of completed independent work.
+function walterEvidenceRows(player){
+  const p=player||{},list=x=>Array.isArray(x)?x.filter(r=>r&&typeof r==='object'):[];
+  const rows=[];
+  for(const [key,source]of [['lessonLog','lesson'],['homeworkLog','homework'],['log','practice']])
+    for(const r of list(p[key]))if(!r.transfer&&!r.abandoned)rows.push({...r,source});
+  for(const [r,source]of [[p.lessonResume,'lesson'],[p.homeworkResume,'homework'],...list(p.homeworkDrafts).slice(0,5).map(r=>[r,'homework'])]){
+    if(!r)continue;
+    for(const e of list(r.results))rows.push({...e,source});
+    if(r.st&&!r.recorded)rows.push({t:r.t,id:r.lid||r.id,source,unfinished:true,phase:r.phase,load:r.load,
+      q:r.question||r.task?.story||r.task?.label||'',fingerprint:r.fingerprint||r.task?.itemId,
+      stepEvents:r.st.stepEvents,walterHelp:r.st.walterEvents,tries:r.st.tries,helps:r.st.helps,answerPreviewed:r.st.answerPreviewed});
+  }
+  if(p.pendingQ)rows.push({...p.pendingQ,t:p.pendingQ.at,source:p.pendingQ.hw?'homework':'practice',unfinished:true});
+  // Deliveries persist even when ordinary walkthroughs have no resumable draft.
+  for(const [key,source]of [['practiceWalter','practice'],['homeworkWalter','homework']])
+    for(const e of list(p[key]))rows.push({t:e.t,q:e.problem||'',fingerprint:e.work?.problem,sk:e.sk,
+      load:e.work?.load,lvl:e.work?.level,source,unfinished:true,walterHelp:[e]});
+  return rows.filter(r=>!['model','explain','intro','summary'].includes(r.phase));
 }
 // Prefer only repeated, comparable observations. Neither ratings nor corrections
 // establish a diagnosis or causal learning effect.
@@ -7126,19 +7159,35 @@ function walterMoveMemory(work,player=typeof S==='undefined'?null:S,now=Date.now
   if(!work?.draft||!player)return {preferred:'',avoid:[]};
   // A small, recent, problem-distinct window can change its mind. Unknown dates
   // and future records cannot establish a preference. Ratings remain self-reports.
-  const rows=[...(player.lessonLog||[]).slice(-40),...(player.homeworkLog||[]).slice(-40),...(player.log||[]).slice(-40)]
-    .filter(r=>Number.isFinite(r?.t)&&r.t>=now-30*864e5&&r.t<=now)
-    .reverse().sort((a,b)=>b.t-a.t);
+  const groups=new Map();
+  for(const row of walterEvidenceRows(player)){
+    if(!Number.isFinite(row?.t)||row.t<now-30*864e5||row.t>now)continue;
+    for(const event of Array.isArray(row.walterHelp)?row.walterHelp:[]){
+      if(!event||typeof event!=='object')continue;
+      const problem=String(row.fingerprint||row.itemId||row.q||event?.work?.problem||'').slice(0,500);
+      if(!problem)continue;
+      const load=row.load||event.work?.load,lvl=row.lvl||event.work?.level;
+      const key=JSON.stringify([problem,load,lvl]);
+      if(!groups.has(key))groups.set(key,{...row,t:0,load,lvl,fingerprint:problem,events:new Map()});
+      const group=groups.get(key),id=event.delivery||JSON.stringify([event.context,event.signature,event.t,event.step]);
+      const old=group.events.get(id),fresh=e=>Math.max(e?.ratingAt||0,e?.nextCheckAt||0,e?.t||0);
+      if(!old||fresh(event)>=fresh(old))group.events.set(id,event);
+      // Reopening a draft must not turn an old observation into newer evidence.
+      const observed=Math.max(event.ratingAt||0,event.nextCheckAt||0,event.t||0)||row.t;
+      if(observed<=now)group.t=Math.max(group.t,observed);
+    }
+  }
+  const rows=[...groups.values()].map(g=>({...g,walterHelp:[...g.events.values()].sort((a,b)=>Math.max(a.ratingAt||0,a.nextCheckAt||0,a.t||0)-Math.max(b.ratingAt||0,b.nextCheckAt||0,b.t||0))})).reverse().sort((a,b)=>b.t-a.t);
   for(const row of rows){
     const key=row.fingerprint||row.itemId||row.q;
-    if(!key||key===work.problem||seen.has(key)||!Array.isArray(row.walterHelp))continue;
+    if(!key||key===String(work.problem||'').slice(0,500)||seen.has(key)||!Array.isArray(row.walterHelp))continue;
     if([1,2,3].includes(work.load)&&row.load!==work.load)continue;
     if([1,2,3,4,5].includes(work.level)&&row.lvl!==work.level)continue;
-    const events=row.walterHelp.filter(e=>e?.work?.family===work.family&&e.work.component===work.component&&e.work.code===work.code);
+    const events=row.walterHelp.filter(e=>e?.type!=='modeled'&&e?.work?.family===work.family&&e.work.component===work.component&&e.work.code===work.code&&(!Number.isFinite(e.t)||e.t>=now-30*864e5&&e.t<=now)&&(!Number.isFinite(e.nextCheckAt)||e.nextCheckAt<=now)&&(!Number.isFinite(e.ratingAt)||e.ratingAt<=now));
     if(!events.length)continue;seen.add(key);
     for(const move of ['smaller','plan','units','meaning','test']){
       const last=events.filter(e=>e.work.move===move).at(-1);if(!last)continue;
-      const result=last.rating==='stuck'?'stuck':last.nextOutcome==='ok'&&last.nextDraftChanged===true&&last.nextHelpBetween===0?'corrected':last.nextOutcome==='miss'?'unresolved':'';
+      const result=last.rating==='stuck'?'stuck':last.nextOutcome==='ok'&&last.nextSupport!=='answer-confirmed'&&last.nextDraftChanged===true&&last.nextHelpBetween===0?'corrected':last.nextOutcome==='miss'?'unresolved':'';
       const recent=outcomes[move]||(outcomes[move]=[]);if(result&&recent.length<4)recent.push(result);
     }
   }
@@ -9123,11 +9172,11 @@ function hwWalterSemanticContext(ctx){
 function hwWalterSyncEvidence(){const store=cur.hw?'homeworkWalter':'practiceWalter';for(const event of cur.walterHelp||[]){const saved=(S[store]||[]).find(e=>e.delivery===event.delivery);if(saved)Object.assign(saved,event);}if(missEntry){missEntry.walterHelp=(cur.walterHelp||[]).map(e=>({...e}));missEntry.stepMisses=(cur.stepMisses||[]).map(e=>({...e,value:e.value.slice()}));}if(S.pendingQ)S.pendingQ.walterHelp=(cur.walterHelp||[]).map(e=>({...e}));}
 function hwWalterNextCheck(ctx,status,code='',tag=''){
   if(phase==='q')cur.walterCheck={key:ctx.key,draft:ctx.draft,status,ok:status==='accepted',code,tag};
-  if(typeof walterLinkNextCheck==='function')walterLinkNextCheck(cur.walterHelp||[],ctx.key,{status,code,tag,draft:walterDraftFingerprint(ctx.draft)});
+  if(typeof walterLinkNextCheck==='function')walterLinkNextCheck(cur.walterHelp||[],ctx.key,{status,code,tag,support:phase==='wt'&&['confirm','reveal','revealed'].includes(sc.state)?'answer-confirmed':'checked',draft:walterDraftFingerprint(ctx.draft)});
   hwWalterSyncEvidence();
 }
 function hwWalterRate(rating,signature){if(typeof walterRecordRating==='function')walterRecordRating(cur.walterHelp||[],signature,rating);hwWalterSyncEvidence();if(rating==='stuck')hwWalterDeliver('stuck');save();}
-function hwRememberStepMiss(c,value,tag=''){cur.stepMisses=Array.isArray(cur.stepMisses)?cur.stepMisses:[];cur.stepMisses.push({step:stepIdx,comp:typeof c.comp==='string'?c.comp:'',value:(Array.isArray(value)?value:[value]).slice(0,6).map(x=>String(x).slice(0,64)),tag:String(tag).slice(0,64),t:Date.now()});cur.stepMisses=cur.stepMisses.slice(-20);hwWalterSyncEvidence();}
+function hwRememberStepMiss(c,value,tag=''){cur.stepMisses=Array.isArray(cur.stepMisses)?cur.stepMisses:[];cur.stepMisses.push({step:stepIdx,prompt:plain(c.q||'').slice(0,240),comp:typeof c.comp==='string'?c.comp:'',value:(Array.isArray(value)?value:[value]).slice(0,6).map(x=>String(x).slice(0,64)),tag:String(tag).slice(0,64),t:Date.now()});cur.stepMisses=cur.stepMisses.slice(-20);hwWalterSyncEvidence();}
 function hwWalterObservation(ctx){
   if(ctx.observation==='format')return 'This entry needs a readable format before the mathematics can be checked. Keep your work while you fix the entry format.';
   if(ctx.observation==='revised')return 'You changed your checked entry. This revision has not been checked yet; test your plan, then check it when you are ready.';
@@ -9245,7 +9294,7 @@ function hwRecordHelp(ctx,id,type,depth,signature,text='',work=null,diagnostic=n
   if(!cur.walterHelp.some(e=>e.context===ctx.key&&e.id===id&&(signature?e.signature===signature:e.depth===depth))){
     cur.walterSession=cur.walterSession||`${TAB_ID}:${Date.now()}:${Math.random()}`;
     cur.walterDeliveryN=Math.max(cur.walterDeliveryN||0,cur.walterHelp.length)+1;
-    const event={delivery:`${cur.walterSession}:${cur.walterDeliveryN}:${Date.now()}`, context:ctx.key,id,type:type,depth,...(signature?{signature}:{}),phase,tries:phase==='wt'?sc.tries:0,t:Date.now(),sk:cur.skill,text:String(text).slice(0,500),contextLabel:ctx.q||ctx.target,...(work?{work}:{}),...(diagnostic?{diagnostic}:{})};cur.walterHelp.push(event);cur.walterHelp=cur.walterHelp.slice(-200);
+    const event={delivery:`${cur.walterSession}:${cur.walterDeliveryN}:${Date.now()}`, context:ctx.key,id,type:type,depth,...(signature?{signature}:{}),phase,tries:phase==='wt'?sc.tries:0,t:Date.now(),sk:cur.skill,problem:plain(cur.prompt||'').slice(0,500),text:String(text).slice(0,500),contextLabel:ctx.q||ctx.target,...(work?{work}:{}),...(diagnostic?{diagnostic}:{})};cur.walterHelp.push(event);cur.walterHelp=cur.walterHelp.slice(-200);
     const store=cur.hw?'homeworkWalter':'practiceWalter';S[store]=Array.isArray(S[store])?S[store]:[];S[store].push({...event});S[store]=S[store].slice(-200);
   }
   if(missEntry)missEntry.walterHelp=cur.walterHelp.map(e=>({...e}));
@@ -9515,7 +9564,7 @@ function submit(){
   const prompted = (!cur.ws && !supported && coachVisible) || (!!cur.ws && wsSup()===1) || (!supported && !!cur.reasonCaught); // the level-1 reminder, opened by her, or the carry boxes alone on the multiplication page: prompted, not independent. v9.19: so is an answer checked again after the "does that make sense?" note (not help either; like any prompted attempt it moves no level up or down)
   const stepWrong = !!(cur.pre && preRes && !preRes.ok); // the required step was wrong: the calculation may be right, but the attempt did not show the skill cleanly
   const independent = stage==="fresh" && hintIdx===0 && !supported && !prompted && !cur.studied && !stepWrong; // a worked example seen first is help, like a hint; an opened nudge is a prompt
-  const entry={t:Date.now(), sk, lvl:cur.level, q:plain(cur.prompt), yours:String(yours), ans:cur.display, ok:ok?1:0, stage, hints:hintIdx, independent:(ok&&independent)?1:0, tag: cur.mistake ? cur.mistake.tag : (cur.focusTag||"")};
+  const entry={checkOutcome:ok?'ok':'miss',t:Date.now(), sk, lvl:cur.level, q:plain(cur.prompt), yours:String(yours), ans:cur.display, ok:ok?1:0, stage, hints:hintIdx, independent:(ok&&independent)?1:0, tag: cur.mistake ? cur.mistake.tag : (cur.focusTag||"")};
   if(cur.walterDiagnostics?.length)entry.diagnosticObservations=cur.walterDiagnostics.slice(-24);if(cur.walterHelp?.length) entry.walterHelp=cur.walterHelp.map(e=>({...e})); if(cur.hw) entry.hw=1; if(cur.fixed) entry.page=1; if(cur.studied) entry.studied=1; if(mode==="today" && todayPlan && stage==="fresh"){ entry.today=todaySid; if(cur.todaySlot) entry.todaySlot=cur.todaySlot; } /* a primary problem of this planned sitting; a follow-up or walkthrough is help attached to the miss, not another problem */ entry.hintsOf=(cur.hintTotal||(cur.hints||[]).length)-((coachOn()||nudgeAvailable())?1:0); if(cur.ws){ entry.ws=1; entry.support=wsSup(); } if(supported) entry.supported=1; if(prompted) entry.prompted=1; if(coachVisible) entry.cues="coach line"; if(cur.transferCheck) entry.freshAfterHelp=1; if(mode==="miss"&&cur.focusKey) entry.focus=cur.focusKey; /* every support visible before she answered is logged; a fresh transfer item after help is marked */ const eck=ctxKey(ctxOf(cur)); if(eck) entry.ctx=eck;
   if(cur.pre && preRes){ entry.pre={comp:cur.pre.comp, ok:preRes.ok?1:0, yours:preRes.yours, ans:String(cur.pre.check.display), q:plain(cur.pre.check.q||"")}; cur.comps=cur.comps||{}; cur.comps[cur.pre.comp]={ok:preRes.ok?1:0, miss:preRes.ok?0:1}; entry.comps=cur.comps; if(!preRes.ok){ noteComp(sk, cur.pre.comp, false, {lvl:cur.level, ctx:ctxOf(cur)}); cur.preMiss=true; } }
   if(wsGrade){ entry.rows=wsGrade.yours; if(!ok) entry.wrong=wsGrade.wrongText; if(wsGrade.comps) entry.comps=wsGrade.compsTally; if(cur.unfinished) entry.unfinished=cur.unfinished; if(cur.swapCaught) entry.swapCaught=cur.swapCaught; /* v9.16: two left digits typed in reverse, sent back once */
@@ -9770,6 +9819,7 @@ function checkStep(){
   const code=role||(typeof c.comp==='string'?c.comp:''),tag=!ok&&c.type==='mc'?c.optionTags?.[sc.sel]||'':'';
   sc.lastCheck={draft:c.type==='mc'?String(sc.sel):String(sc.val),ok:!!ok,code,tag};
   hwWalterNextCheck(walterContext,ok?(cur.steps[stepIdx].hwStage==='trial'?'trial':'accepted'):'miss',code,tag);
+  if(ok){for(const miss of cur.stepMisses||[])if(miss.step===stepIdx&&miss.comp===(c.comp||'')&&miss.prompt===plain(c.q||'').slice(0,240)&&!miss.correctedAt){miss.correctedAt=Date.now();miss.correctionSupport=['confirm','reveal','revealed'].includes(sc.state)?'answer-confirmed':'guided retry';}hwWalterSyncEvidence();}
   if(!ok)hwRememberStepMiss(c,c.type==='mc'?String((c.options||[])[sc.sel]):sc.val);
   const last = stepIdx===cur.steps.length-1;
   const shown=`It's <b>${esc(c.display)}</b>.`, lockIn = c.type==="mc" ? "Tap it to lock it in." : "Type it in to lock it in.";
@@ -10689,7 +10739,7 @@ function grownupsPage(){ // v9.20: reached only through grownups() (the PIN gate
     <div class="actions"><select class="sel" id="home-practice-lesson"><option value="">Automatic</option>${nextOptions}</select><button class="btn" id="save-home-practice">Save recommendation</button></div>
     <p id="home-practice-status" class="muted" role="status">${esc(homePracticeRecommendation().title)}</p></section>`;
   app.innerHTML=`
-    <div class="topbar" id="gupage"><button class="btn quiet" id="back">Home</button><h1 style="margin:0">${esc(S.name)}’s Parents tab</h1><span class="muted build">Build ${esc(BUILD)}</span></div>${warnHTML()}${guBannerHTML()}${practiceSetting}${teacherFeedbackGrownupsHTML()}${evidenceOverviewHTML()}
+    <div class="topbar" id="gupage"><button class="btn quiet" id="back">Home</button><h1 style="margin:0">${esc(S.name)}’s Parents tab</h1><span class="muted build">Build ${esc(BUILD)}</span></div>${warnHTML()}${guBannerHTML()}${practiceSetting}${walterLearningLogHTML()}${teacherFeedbackGrownupsHTML()}${evidenceOverviewHTML()}
     <details class="gu-section" id="gurecords"><summary>Detailed practice and lesson records</summary>
     <p class="muted" style="margin:6px 0 0">${(()=>{ const cls=e=>classifyEntry(e); const wk=log.filter(e=>Number.isFinite(e.t)&&e.t>=weekAgo); const wi=wk.filter(e=>["independent","indep-miss"].includes(cls(e))); const wiR=wi.filter(e=>cls(e)==="independent").length; const wHelp=wk.filter(e=>["supported","prompted","guided"].includes(cls(e))).length; const wCopied=wk.filter(e=>cls(e)==="copied").length;
       const c={}; for(const e of log){ const k=cls(e); c[k]=(c[k]||0)+1; } let lastCopied=-1; log.forEach((e,i)=>{ if(cls(e)==="copied") lastCopied=i; }); const sinceCopied=log.slice(lastCopied+1).filter(e=>cls(e)==="guided").length;
@@ -10777,7 +10827,7 @@ function grownupsPage(){ // v9.20: reached only through grownups() (the PIN gate
   warmToggle.onchange=()=>{S.decimalWarmup.enabled=warmToggle.checked;save();};
   if(location.hash==="#decimal-warmup"){app.querySelector("#gusettings").open=true;warmToggle.focus();}
   bindNsGrownups(); bindFoundations(); bindGuCard();
-  bindTeacherFeedback();bindTeacherSettings();if(typeof bindWalterReview==="function")bindWalterReview();
+  bindTeacherFeedback();bindTeacherSettings();bindWalterLearningLog();if(typeof bindWalterReview==="function")bindWalterReview();
   if(entering)try{window.scrollTo(0,0);}catch(e){}
   if(q("paperSave")) q("paperSave").onclick=()=>{ const sk=q("paperSk").value; const qtxt=String(q("paperQ").value||"").trim(); const okv=(app.querySelector("input[name=paperOk]:checked")||{}).value==="1"; const helped=q("paperHelp").checked; const changedForm=q("paperForm").checked;
     if(!SKILLS[sk]) return; pushLog({t:Date.now(), sk, q: qtxt?`paper: ${qtxt}`:"paper problem", yours:"", ans:"", ok:okv?1:0, stage:"paper", hints:0, independent:0, transfer:1, parentScored:1, helped:helped?1:0, changedForm:changedForm?1:0, lvl:S.levels[sk]});
@@ -10990,7 +11040,7 @@ function lpApply(item, v){ const st=item.st, step=item.step; if(!step) return; c
   const helpContext=typeof lpWalterContextKey==='function'?lpWalterContextKey(item):'';
   diagramRecord(item,diagramObservation(item,v),r.fmt?'format':r.safe?'trial':r.ok?'ok':'miss');
   lpObserve(item,v,r);
-  if(item.phase!=='model'&&typeof walterLinkNextCheck==='function')walterLinkNextCheck(st.walterEvents||[],helpContext,{status:r.fmt?'format':r.safe||r.ok&&step.short==='Your trial count'?'trial':r.ok?'ok':'miss',code:r.code||'',draft:walterDraftFingerprint(v),fields:Array.isArray(v)?v.map(value=>walterDraftFingerprint(value)):null,gridDigits:item.spec.walterCheck?.(st,v)});
+  if(item.phase!=='model'&&typeof walterLinkNextCheck==='function')walterLinkNextCheck(st.walterEvents||[],helpContext,{support:st.answerPreviewed?'answer-confirmed':st.helps?'helped':['guided','repair'].includes(item.phase)?'guided':'checked',status:r.fmt?'format':r.safe||r.ok&&step.short==='Your trial count'?'trial':r.ok?'ok':'miss',code:r.code||'',draft:walterDraftFingerprint(v),fields:Array.isArray(v)?v.map(value=>walterDraftFingerprint(value)):null,gridDigits:item.spec.walterCheck?.(st,v)});
   if(r.ok){ if(r.apply) r.apply(); st.k++; st.draft=null; st.badIndex=-1; st.walterOpen=false; st.walterChoice=null; st.inlineWalter=null; st.unit5Help=null; st.exampleNarr="";st.exampleNote=""; st.msg=r.msg||""; st.msgKind="ok"; st.helpShown=[]; item.step=item.spec.next(st); lpPrepareStep(item); if(!item.step){ st.done=true; } return true; }
   if(item.phase!=="model" && !r.fmt){ if(r.safe){ if(r.code) st.codes.push(r.code); } else { st.tries++; if(r.code) st.codes.push(r.code); } } st.badIndex=Number.isInteger(r.badIndex)?r.badIndex:-1; st.msg=item.phase!=="model"?(step.unit5?u5LessonFeedback(item,r,v):lpCheckFeedback(item,r,v)):r.msg||"Not yet. Check that step and try again."; st.msgKind=r.safe?"":"no";
   if(!r.fmt&&walterInlineLesson(item)||diagramObservation(item))walterInlineLessonMiss(item,st.msg);
@@ -11755,7 +11805,7 @@ function lpLoadFor(id){ const o=lpState(id); return Math.max(1, Math.min(3, Math
 function lpSeeded(seed, work){ const old=Math.random; let state=seed>>>0; Math.random=()=>{ state=(Math.imul(1664525,state)+1013904223)>>>0; return state/4294967296; }; try{ return work(); } finally { Math.random=old; } }
 function lpSaveResume(){ if(!S||!lp||lp.items[lp.i].phase==="summary") return; if(lp.homework){return fractionHomeworkSave();} const it=lp.items[lp.i], st=it.st||null;
   S.lessonResume={openProblem:lp.openProblem===true,transferEnabled:lp.transferEnabled===true,v:lp.generationVersion||1,blocked:lp.blocked||[],mixedChoices:lp.mixedChoices||[],focusSupport:lp.focusSupport||null,id:lp.id,delayed:lp.delayed,focus:!!lp.focus,seed:lp.seed,load:lp.load,i:lp.i,phase:it.phase,lid:it.lid||null,t:Date.now(),
-    st,...(it.spec?.recordQuestion?{question:it.spec.recordQuestion}:{}),rep:it.rep||null,recorded:!!it.recorded,results:lp.results}; return save(); }
+    st,question:lpPlain(it.spec?.recordQuestion||it.spec?.title||''),fingerprint:lpFingerprint(it.spec),rep:it.rep||null,recorded:!!it.recorded,results:lp.results}; return save(); }
 function lpResumeReady(){ const r=S&&S.lessonResume; return !!(r&&[1,2,3,4,5,6].includes(r.v)&&LP_LESSONS[r.id]&&Number.isInteger(r.i)&&r.i>=0&&r.i<9&&Number.isInteger(r.seed)&&Number.isInteger(r.load)&&r.load>=1&&r.load<=3&&Number.isFinite(+r.t)&&Date.now()-r.t<30*864e5); }
 function lpResume(){ if(!lpResumeReady()) return; const id=S.lessonResume.id, delayed=!!S.lessonResume.delayed, focus=!!S.lessonResume.focus; try{ lpStart(id,delayed,S.lessonResume,focus); }catch(e){ delete S.lessonResume; lp=null; save(); lpStart(id,delayed,null,focus); } }
 function lpStart(id, delayed, resume, focus){ focus=!!(focus || (resume&&resume.focus)); const bp=focus?teacherFocusBlueprint(id):lpBlueprint(id); if(!bp || !S) return; lpSanitize(); if(typeof home==="function" && cur && phase==="q") leaveProblem(); cur=null; mode="lesson:"+id;
@@ -13803,6 +13853,107 @@ function teacherReportDraft(player=S,options={}){
   lines.push('These checks are separate from supported corrections; neither establishes paper-and-pencil mastery.', '',
     'What would help at home? Please point us to the step, language, or representation you use in class, and one fresh problem we can use to check the explanation.');
   const text=lines.join('\n');return text.length>16000?text.slice(0,15700)+'\n\nReport shortened to fit. More saved observations are available in the local practice record.':text;
+}
+// Parent-only, local projection of existing evidence. Never sends learner data.
+const WALTER_LOG_KINDS={miss:'Math check needed another look',format:'Input format',trial:'Exploratory trial',help:'Walter support',submission:'Older rejected submission',summary:'Older warm-up summary'};
+const WALTER_MOVE_LABELS={smaller:'a smaller step',plan:'a plan or drawing',units:'what the amounts mean',meaning:'the meaning of the problem',test:'a way to check'};
+function walterLearningLog(player=S,now=Date.now()){
+  const clean=teacherReportPlain,list=x=>Array.isArray(x)?x.filter(e=>e&&typeof e==='object'):[],valid=t=>Number.isFinite(t)&&t>0&&t<=now&&t>=now-30*864e5;
+  const records=new Map(),workGroups=new Map();
+  const put=(key,e)=>{if(!valid(e.t))return;const old=records.get(key);if(!old||e.corrected&&!old.corrected||old.unfinished&&!e.unfinished)records.set(key,e);};
+  const rows=walterEvidenceRows(player);
+  for(const row of rows){
+    const problem=clean(row.q,500),identity=row.fingerprint||row.itemId||problem;
+    const label=row.id&&typeof LP_LESSONS!=='undefined'?row.id+' · '+(LP_LESSONS[row.id]?.name||''):row.sk&&typeof SKILLS!=='undefined'?SKILLS[row.sk]?.name||row.sk:row.source;
+    const base={source:clean(row.source,30),topic:clean(label,140),problem,load:row.load||null,level:row.lvl||null,phase:clean(row.phase||row.stage||'',30),unfinished:!!row.unfinished};
+    const steps=list(row.stepEvents);
+    for(let i=0;i<steps.length;i++){
+      const ev=steps[i];if(!['miss','format','trial'].includes(ev.outcome))continue;
+      const same=x=>ev.stepId?x.stepId===ev.stepId:Number.isInteger(ev.step)&&x.step===ev.step&&x.component===ev.component;
+      const correction=steps.slice(i+1).find(x=>x.outcome==='ok'&&same(x)&&valid(x.t)&&x.t>=ev.t);
+      put(JSON.stringify(['step',identity,ev.t,ev.stepId,ev.step,ev.component,ev.values,ev.outcome]),{...base,t:ev.t,kind:ev.outcome,component:clean(ev.component||'checked-step',60),entry:listValues(ev.values),flag:clean(ev.code,60),corrected:!!correction,correctionSupport:clean(correction?.support,30),support:clean(ev.support,30)});
+    }
+    for(const ev of list(row.stepMisses))put(JSON.stringify(['ordinary',identity,ev.t,ev.step,ev.value]),{...base,t:ev.t,kind:'miss',component:clean(ev.comp||'checked-step',60),entry:listValues(ev.value),stepPrompt:clean(ev.prompt,240),flag:clean(ev.tag,60),corrected:valid(ev.correctedAt)&&ev.correctedAt>=ev.t,correctionSupport:clean(ev.correctionSupport,30)});
+    if(row.pre?.ok===0)put(JSON.stringify(['pre',identity,row.t]),{...base,t:row.t,kind:'miss',component:clean(row.pre.comp||'checked-step',60),entry:clean(row.pre.yours,100),corrected:false});
+    if(!steps.length&&!list(row.stepMisses).length&&!row.unfinished&&!row.ok&&!row.guided&&typeof row.yours==='string'&&row.yours.trim())
+      put(JSON.stringify(['submission',identity,row.t,row.yours]),{...base,t:row.t,kind:row.checkOutcome==='miss'?'miss':'submission',component:'checked-step',entry:clean(row.yours,150),corrected:false});
+    for(const h of list(row.walterHelp)){
+      if(h.type==='modeled')continue;
+      const key='help:'+(h.delivery||JSON.stringify([h.context,h.signature,h.t,h.step]));
+      put(key,{...base,t:h.t,kind:'help',component:clean(h.work?.component||h.stepId||'help',60),entry:'',text:clean(h.text,500),stepPrompt:clean(h.contextLabel,200),move:clean(h.work?.move||h.move||h.id,40),rating:['helped','stuck'].includes(h.rating)?h.rating:'',next:['ok','miss','format','trial'].includes(h.nextOutcome)?h.nextOutcome:'',nextSupport:clean(h.nextSupport,30),changed:h.nextDraftChanged===true,additionalHelp:h.nextHelpBetween||0,corrected:false});
+      if(h.work&&valid(h.t)){
+        const work=h.work,key=JSON.stringify([work.family,work.component,work.code,work.load,work.level]);
+        if(!workGroups.has(key))workGroups.set(key,work);
+      }
+    }
+  }
+  for(const [key,source]of [['decimalWarmup','Decimal warm-up'],['unit6Warmup','Unit 6 warm-up']]){
+    const w=player?.[key]||{},warmRows=list(w.history).map(r=>({...r,unfinished:false}));
+    if(w.draft&&!w.draft.checked){const d=w.draft,c=warmCard(d);warmRows.push({...d,key:c.q,kind:c.kind,time:Math.max(0,...list(d.checks).map(e=>e.t),...list(d.helpLog).map(e=>e.t)),unfinished:true});}
+    for(const row of warmRows){
+      const base={source,topic:source+' · '+(WARMUP_NAMES[row.kind]||row.kind),problem:clean(row.key,500),load:row.load||null,level:null,phase:row.setAside?'set aside':'warm-up',unfinished:row.unfinished};
+      const checks=list(row.checks);
+      for(let i=0;i<checks.length;i++){
+        const ev=checks[i];if(ev.outcome==='ok')continue;
+        const accepted=checks.slice(i+1).find(x=>x.step===ev.step&&x.outcome==='ok'&&valid(x.t)&&x.t>=ev.t);
+        put(JSON.stringify([source,row.key,ev.t,ev.step,ev.value,ev.outcome]),{...base,t:ev.t,kind:ev.outcome,component:row.kind+':'+ev.step,entry:clean(ev.value,64),corrected:!!accepted,correctionSupport:accepted?.supported?'helped':'retry',support:ev.supported?'helped':'checked'});
+      }
+      for(const h of list(row.helpLog))put(JSON.stringify([source,row.key,h.t,h.kind,h.text]),{...base,t:h.t,kind:'help',component:row.kind,entry:'',text:clean(h.text,500),move:clean(h.kind,30),corrected:false});
+      if(!checks.length&&(row.miss||row.help))put(JSON.stringify([source,row.key,row.time]),{...base,t:row.time,kind:'summary',component:row.kind,entry:'',text:row.miss?'A retry was recorded; exact entries were not saved.':'Help was recorded; the exact reply was not saved.',corrected:false});
+    }
+  }
+  const entries=[...records.values()].sort((a,b)=>b.t-a.t),patterns=new Map();
+  for(const e of entries)if(e.kind==='miss'&&e.problem&&(e.load||e.level)){
+    const key=JSON.stringify([e.topic,e.component,e.load,e.level]);
+    if(!patterns.has(key))patterns.set(key,{topic:e.topic,component:e.component,load:e.load,level:e.level,problems:new Set()});
+    patterns.get(key).problems.add(e.problem);
+  }
+  const adjustments=[];
+  for(const work of workGroups.values()){
+    const m=walterMoveMemory({...work,draft:work.draft||'review',problem:''},player,now);
+    if(m.preferred||m.avoid.length)adjustments.push({component:clean(work.component,60),family:clean(work.family,60),flag:clean(work.code,60),load:work.load||null,level:work.level||null,...m});
+  }
+  return {entries:entries.slice(0,300),total:entries.length,patterns:[...patterns.values()].filter(g=>g.problems.size>=2).map(g=>({...g,problems:g.problems.size})),adjustments,now};
+  function listValues(values){return (Array.isArray(values)?values:[]).slice(0,6).map(v=>clean(v,64)).join(' | ');}
+}
+function walterLogComponent(c){const [kind,step]=String(c||'').split(':');return TEACHER_REPORT_STEPS[c]||(WARMUP_NAMES[kind]?WARMUP_NAMES[kind]+(step?' · '+step:''):String(c||'Recorded step').replace(/[-_:]/g,' '));}
+function walterLogDetail(e){
+  const lines=[e.problem?'Problem: '+e.problem:'Original problem was not saved.',e.entry?'Entry: '+e.entry:'',e.stepPrompt?'Step: '+e.stepPrompt:''];
+  if(e.kind==='help'){
+    lines.push(e.text?'Walter: '+e.text:'The reply text was not saved.',e.rating?'Learner reported: '+(e.rating==='stuck'?'still stuck':'helped')+'.':'');
+    if(e.nextSupport==='answer-confirmed')lines.push('The answer was shown before that check; it does not establish a useful remembered correction.');
+    if(e.next)lines.push('Next linked check: '+({ok:'accepted',miss:'needed another look',format:'input format',trial:'exploratory trial'})[e.next]+(e.changed?' after an edited entry':'')+(e.additionalHelp?'; more help was delivered before that check.':'.'));
+    else lines.push('No subsequent linked check is recorded.');
+  }else if(e.kind==='submission'||e.kind==='summary')lines.push(e.text||'Older record: format trouble and a math miss cannot be reliably separated.');
+  else if(e.kind==='miss')lines.push(e.corrected?'A later check accepted this same step ('+(e.correctionSupport||'support not recorded')+'). This is a correction, not evidence of independent mastery.':'No later accepted check of this exact step is recorded.');
+  if(e.unfinished)lines.push('Saved before the whole problem was completed.');
+  if(e.phase)lines.push('Practice: '+e.phase+(e.support?' · '+e.support:'')+'.');
+  if(e.load||e.level)lines.push((e.load?'Lesson/warm-up load: '+e.load:'Practice level: '+e.level)+'.');
+  return lines.filter(Boolean);
+}
+function walterMemoryText(data){
+  if(!data.adjustments.length)return 'No repeated, comparable observations currently justify a remembered help preference. Walter still responds to the active step and the learner’s choices.';
+  return data.adjustments.map(a=>walterLogComponent(a.component)+' ('+a.family+', '+(a.load?'load '+a.load:a.level?'level '+a.level:'difficulty not recorded')+'): '+[a.preferred?'try '+(WALTER_MOVE_LABELS[a.preferred]||a.preferred)+' first after two different problems had edited, accepted next checks without intervening help':'',a.avoid.length?'offer another approach after two “still stuck” reports about '+a.avoid.map(m=>WALTER_MOVE_LABELS[m]||m).join(', '):''].filter(Boolean).join('; ')+'.').join('\n');
+}
+function walterLearningLogText(data){
+  const lines=['Math and Walter issue log','Last 30 days · generated '+new Date(data.now).toLocaleDateString(),'Local observations from one profile. Name and saved parent/teacher notes are excluded; problems and replies may still contain personal details. Review before sharing.','Math misses, input formats, trials, and support requests are separate. Supported corrections do not establish independent mastery.','','Walter’s current help memory',walterMemoryText(data),'','Patterns to investigate (not diagnoses)'];
+  for(const g of data.patterns)lines.push(walterLogComponent(g.component)+' · '+g.topic+' · '+g.problems+' different problems at '+(g.load?'load '+g.load:'level '+g.level)+'.');
+  if(!data.patterns.length)lines.push('No repeated math-miss pattern across distinct comparable problems is established.');
+  lines.push('',`Saved observations: showing ${data.entries.length} of ${data.total}. Older or trimmed records may lack detail.`, '');
+  for(const e of data.entries)lines.push(new Date(e.t).toLocaleString()+' · '+WALTER_LOG_KINDS[e.kind]+' · '+e.topic+' · '+walterLogComponent(e.component),...walterLogDetail(e),'');
+  return lines.join('\n');
+}
+function walterLearningLogHTML(){
+  const data=walterLearningLog(),counts=k=>data.entries.filter(e=>e.kind===k).length;
+  return `<section class="card" id="walter-learning-log"><h2>Math and Walter issue log</h2><p>Saved automatically on this device for this player. Review their entries, the help Walter gave, and what happened next.</p><p>Last 30 days, up to 300 recent observations: <strong>${counts('miss')} math checks needing another look</strong> · ${counts('format')} format checks · ${counts('help')} support records. Trials and older summaries stay separate.</p><details><summary>What Walter remembers and adjusts</summary><p style="white-space:pre-line">${esc(walterMemoryText(data))}</p><p>He uses recent checks and “still stuck” reports from different problems at the same difficulty to choose among his existing explanations. Newer evidence can change that choice. The learner’s explicit choices always remain available. This does not rewrite his lessons or prove an explanation caused learning.</p></details><details><summary>Repeated patterns to investigate</summary>${data.patterns.length?'<ul>'+data.patterns.slice(0,12).map(g=>'<li>'+esc(walterLogComponent(g.component)+' · '+g.topic+' · '+g.problems+' different problems at '+(g.load?'load '+g.load:'level '+g.level))+'.</li>').join('')+'</ul>':'<p>No repeated pattern across distinct comparable problems is established.</p>'}</details><details id="walter-log-records"><summary>Review saved observations</summary><label for="walter-log-filter">Show</label><select class="sel" id="walter-log-filter"><option value="all">All observations</option><option value="miss">Math checks needing another look</option><option value="help">Walter’s help</option><option value="format">Input format</option><option value="older">Older summaries</option></select><div id="walter-log-list" style="overflow-wrap:anywhere"></div></details><div class="actions"><button class="btn" id="walter-log-preview">Prepare report to improve Walter</button></div><div id="walter-log-export" hidden><p>Review and remove anything personal before sharing. Name and saved parent/teacher notes are excluded. Nothing is sent automatically.</p><label for="walter-log-text">Editable report</label><textarea id="walter-log-text" rows="12" style="width:100%;box-sizing:border-box"></textarea><button class="btn" id="walter-log-download">Download reviewed report (.txt)</button><p id="walter-log-status" role="status"></p></div><p class="muted">A request for help is not a math error. A supported correction is not independent mastery. History is bounded; older records may have fewer details. Keep a progress backup to preserve it.</p></section>`;
+}
+function bindWalterLearningLog(){
+  const root=document.getElementById('walter-learning-log');if(!root)return;
+  const q=s=>root.querySelector(s),data=walterLearningLog();
+  const render=()=>{const filter=q('#walter-log-filter').value,rows=data.entries.filter(e=>filter==='all'||filter==='older'&&['submission','summary'].includes(e.kind)||e.kind===filter);q('#walter-log-list').innerHTML=rows.length?`<p>${rows.length} matching observations; showing the newest ${Math.min(40,rows.length)}. The report includes up to 300.</p>`+rows.slice(0,40).map(e=>`<details><summary>${esc(new Date(e.t).toLocaleDateString()+' · '+WALTER_LOG_KINDS[e.kind]+' · '+walterLogComponent(e.component))}</summary><p><strong>${esc(e.topic)}</strong></p>${walterLogDetail(e).map(t=>'<p>'+esc(t)+'</p>').join('')}</details>`).join(''):'<p>No matching saved observations in this window.</p>';};
+  q('#walter-log-filter').onchange=render;render();
+  q('#walter-log-preview').onclick=()=>{q('#walter-log-text').value=walterLearningLogText(data);q('#walter-log-export').hidden=false;q('#walter-log-text').focus();};
+  q('#walter-log-download').onclick=()=>{const blob=new Blob([q('#walter-log-text').value],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='walter-math-observations.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);q('#walter-log-status').textContent='Reviewed report downloaded. Nothing was sent.';};
 }
 // Offline text PDF: standard fonts, no library download or remote rendering.
 const TEACHER_PDF_WIDTHS=[{"0":556,"1":556,"2":556,"3":556,"4":556,"5":556,"6":556,"7":556,"8":556,"9":556," ":278,"!":278,"\"":355,"#":556,"$":556,"%":889,"&":667,"'":191,"(":333,")":333,"*":389,"+":584,",":278,"-":333,".":278,"/":278,":":278,";":278,"<":584,"=":584,">":584,"?":556,"@":1015,"A":667,"B":667,"C":722,"D":722,"E":667,"F":611,"G":778,"H":722,"I":278,"J":500,"K":667,"L":556,"M":833,"N":722,"O":778,"P":667,"Q":778,"R":722,"S":667,"T":611,"U":722,"V":667,"W":944,"X":667,"Y":667,"Z":611,"[":278,"\\":278,"]":278,"^":469,"_":556,"`":333,"a":556,"b":556,"c":500,"d":556,"e":556,"f":278,"g":556,"h":556,"i":222,"j":222,"k":500,"l":222,"m":833,"n":556,"o":556,"p":556,"q":556,"r":333,"s":500,"t":278,"u":556,"v":500,"w":722,"x":500,"y":500,"z":500,"{":334,"|":260,"}":334,"~":584},{"0":556,"1":556,"2":556,"3":556,"4":556,"5":556,"6":556,"7":556,"8":556,"9":556," ":278,"!":333,"\"":474,"#":556,"$":556,"%":889,"&":722,"'":238,"(":333,")":333,"*":389,"+":584,",":278,"-":333,".":278,"/":278,":":333,";":333,"<":584,"=":584,">":584,"?":611,"@":975,"A":722,"B":722,"C":722,"D":722,"E":667,"F":611,"G":778,"H":722,"I":278,"J":556,"K":722,"L":611,"M":833,"N":722,"O":778,"P":667,"Q":778,"R":722,"S":667,"T":611,"U":722,"V":667,"W":944,"X":667,"Y":667,"Z":611,"[":333,"\\":278,"]":333,"^":584,"_":556,"`":333,"a":556,"b":611,"c":556,"d":611,"e":556,"f":333,"g":611,"h":611,"i":278,"j":278,"k":556,"l":278,"m":889,"n":611,"o":611,"p":611,"q":611,"r":389,"s":556,"t":333,"u":611,"v":556,"w":778,"x":556,"y":556,"z":500,"{":389,"|":280,"}":389,"~":584}];
